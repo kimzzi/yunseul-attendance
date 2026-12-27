@@ -1,3 +1,103 @@
 # 윤슬 출강·정산
 
-윤슬교육개발원의 React·Supabase 미션 1-2 프로젝트입니다.
+윤슬교육개발원의 미션 1-2 프로젝트입니다. 대표가 기관·강사·수업 시각을 배정하면 강사는 본인 일정에서 출강을 등록합니다. 월별 기관 청구액과 강사료는 출강 기록을 기준으로 자동 합산합니다.
+
+## 사용 기술과 구조
+
+React 19, React Router, Vite, Supabase Auth·PostgreSQL, CSS, GitHub Actions·Pages를 사용합니다.
+
+| 위치 | 역할 |
+| --- | --- |
+| `src/pages` | 라우트별 화면과 조회·저장 결과 처리 |
+| `src/components` | Button, Field, Flash, PageHeader, StatusPanel, ResourcePanel, MonthControl, SessionBadge, CheckInButton, SessionRow, SessionForm 등 props 기반 공통 UI |
+| `src/hooks` | 로그인 상태 Context, 서버 시각, 요청 수명주기와 재시도 |
+| `src/lib` | Supabase 연결, 조회·갱신 함수, 날짜·단가·입력값 검증 |
+| `supabase/attendance.sql` | 테이블, 행 수준 권한(RLS), 서버 시각을 검증하는 출강 등록과 정산 함수 |
+
+### 주요 경로
+
+GitHub Pages에서 공유한 상세 주소를 직접 열거나 새로고침해도 SPA에서 라우팅하도록 해시 라우터를 사용합니다.
+
+| 해시 뒤 경로 | 화면 | 접근 |
+| --- | --- | --- |
+| `/` | 홈 | 모두 |
+| `/login` | 로그인 | 모두 |
+| `/guide` | 사용 안내 | 모두 |
+| `/schedule` | 출강 일정 | 대표는 전체, 강사는 본인 |
+| `/sessions/:id` | 수업 상세·출강 등록 | 대표 또는 배정된 강사 |
+| `/sessions/new` | 수업 배정 | 대표 |
+| `/sessions/:id/edit` | 미등록 배정 수정 | 대표 |
+| `/settlement/centers` | 월별 기관 정산 | 대표 |
+| `/settlement/instructors` | 월별 강사 정산 | 대표는 전체, 강사는 본인 |
+| 기타 주소 | 페이지를 찾을 수 없어요 | 모두 |
+
+## 로컬 실행
+
+Node.js 22.12 이상이 필요합니다.
+
+```bash
+npm ci
+cp .env.example .env
+```
+
+Supabase 프로젝트의 **Connect** 또는 **Settings → API Keys**에서 프로젝트 URL과 **Publishable key**를 확인해 `.env`에 채웁니다. 사용 키는 `sb_publishable_`로 시작합니다. `.env`는 Git에서 제외됩니다. 비밀 키와 서비스 역할 키는 서버 전용입니다.
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+```bash
+npm run dev
+```
+
+터미널에 표시되는 로컬 주소를 엽니다. 배포용 설정을 확인하려면 `npm run build -- --mode deployment`를 실행합니다.
+
+### Supabase 및 계정 설정
+
+1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [스키마](supabase/attendance.sql)를 한 번 적용합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
+2. **Authentication → Users → Add user → Create new user**에서 대표와 강사의 로그인 계정을 만듭니다. 계정 이메일에 접근할 수 있는지 확인하고 각자 다른 비밀번호를 설정합니다.
+3. SQL Editor에서 오른쪽 이메일과 이름을 실제 계정에 맞춰 바꾼 뒤 실행합니다. 추가 강사는 두 번째 INSERT를 반복합니다.
+
+```sql
+insert into public.work_profiles (id, display_name, role)
+select id, '대표 이름', 'admin'
+from auth.users where lower(email) = lower('owner@example.invalid');
+
+insert into public.work_profiles (id, display_name, role)
+select id, '강사 이름', 'instructor'
+from auth.users where lower(email) = lower('teacher@example.invalid');
+```
+
+Supabase Auth 계정만으로는 업무 데이터에 접근할 수 없습니다. 대표가 연결한 역할과 수업 배정 정보를 바탕으로 데이터베이스에서도 접근 범위를 제한합니다. 과제 평가에서는 가상 기관명과 업무 전용 테스트 계정을 사용하고 로그인 정보는 평가자에게 비공개로 전달합니다.
+
+## 업무 흐름
+
+1. 대표 로그인 후 **전체 일정 → 수업 배정**에서 강사와 기관을 지정합니다. 매주 반복을 4회로 저장하면 같은 요일과 시간에 네 건이 생성됩니다. 각 회차는 상세에서 수정·삭제할 수 있습니다. 등록 가능 시간의 기본값은 수업 시작 10분 전부터 30분 후까지이며 배정별로 설정합니다.
+2. 강사는 **내 일정**에서 출강 등록 버튼을 누릅니다. Supabase의 시각으로 한국 기준 날짜와 등록 가능 시간을 확인합니다. 등록 확인에는 누른 날짜와 시간이 표시됩니다. 같은 출강을 다시 요청하면 최초 기록 시각을 반환합니다.
+3. 대표는 **기관 정산**에서 청구 예정액·확정액, **강사 정산**에서 강사료 예정액·확정액을 봅니다. 강사는 본인 정산을 볼 수 있습니다. 금액은 수업일이 속한 월에 집계되고, 기관 단가와 강사 단가는 배정 시 각각 입력합니다. 기관명은 동일한 표기를 사용해야 같은 기관으로 묶입니다.
+4. 출강 등록 건은 즉시 확정 대기로 집계됩니다. 대표가 상세 또는 월별 정산에서 확정하면 두 정산표에 함께 반영됩니다. 누락된 출강은 수업 시작 후 대표가 사유를 입력해 보정할 수 있습니다. 확정 전에는 사유를 남겨 취소할 수 있습니다.
+5. 정산 화면의 조회 결과는 CSV로 내려받을 수 있습니다. 표시액은 수업별 합계이며 실제 송금과 입금 확인은 별도 업무입니다.
+
+## 미션에서 설명할 React 흐름
+
+| 이벤트 | 상태 변화 | 렌더링 |
+| --- | --- | --- |
+| 조회 월 변경 | 페이지의 월 상태와 조회 함수 변경 | 로딩 후 해당 월 목록·빈 상태·실패 안내 표시 |
+| 기관·강사·상태 필터 변경 | 목록의 필터 상태 변경 | 조건에 맞는 목록과 건수 표시 |
+| 배정 입력 변경 | 폼 초안과 필드 오류 상태 갱신 | 입력 필드, 오류, 강사 화면 미리보기 갱신 |
+| 유효한 폼 제출 | 저장 진행 상태 설정 후 Supabase 요청 | 버튼 비활성화 후 성공 시 상세로 이동, 실패 시 오류 표시 |
+| 출강 등록 클릭 | 서버가 등록 시각 저장, 응답 후 React 상태 갱신 | 등록 시각 표시, 정산 화면에서 금액 집계 |
+
+props는 부모가 자식 컴포넌트에 전달하는 값과 콜백입니다. 예를 들어 `SessionRow`는 일정 하나와 완료 콜백을 받아 표시합니다. state는 컴포넌트가 관리하는 값입니다. 선택 월은 조회 화면, 입력값은 폼, 로그인 세션은 여러 라우트가 쓰는 Context에 둡니다.
+
+`useResource`의 `useEffect`는 화면이 마운트되거나 요청 함수 또는 재시도 값이 바뀔 때 실행합니다. 요청 함수는 조회 월·상세 ID 등 실제 조회 조건에 맞춰 `useCallback`으로 유지합니다. 라우트가 바뀌거나 조건이 바뀌면 이전 요청을 정리해 늦게 도착한 응답이 새 화면을 덮지 않게 합니다. `ResourcePanel`과 `StatusPanel`이 로딩·오류·빈 화면의 패턴을 공유합니다. `useMemo`는 필터와 정산 합계의 입력이 바뀔 때만 다시 계산하도록 사용합니다.
+
+## GitHub Pages 배포
+
+1. 저장소 **Settings → Secrets and variables → Actions → Variables**에서 `YUNSEUL_SUPABASE_URL`을 만들고 프로젝트 URL을 입력합니다. **Secrets** 탭에서 `YUNSEUL_SUPABASE_PUBLISHABLE_KEY`를 만들고 공개용 키를 등록합니다.
+2. **Settings → Pages → Build and deployment**의 **Source**에서 **GitHub Actions**를 선택합니다.
+3. **Actions → Deploy Yunseul Attendance → Run workflow**에서 `main`을 실행합니다. 이후 `main`에 올리는 커밋마다 같은 구성이 실행됩니다.
+4. 배포가 성공하면 **Settings → Pages**에서 공개 URL을 엽니다. 대표·강사 계정으로 목록, 상세, 배정 추가·수정·삭제, 출강 등록과 월별 정산을 확인합니다.
+
+예상 사이트 주소는 [윤슬 출강·정산](https://kimzzi.github.io/yunseul-attendance/)입니다. GitHub의 **Actions**에서 성공한 배포를 확인한 후 제출합니다.

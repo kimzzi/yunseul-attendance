@@ -1,0 +1,165 @@
+import { supabase } from './supabase';
+
+const dateParts = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const displayDate = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short',
+});
+const displayTime = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit',
+});
+const inputTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const currency = new Intl.NumberFormat('ko-KR');
+const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+const sessionFields = 'id,instructor_id,center,course,location_note,starts_at,opens_at,closes_at,instructor_fee,checked_in_at,confirmed_at,canceled_at,checkin_note,instructor:work_profiles!work_sessions_instructor_fkey(display_name)';
+
+export const koreaDate = (value = Date.now()) => dateParts.format(new Date(value));
+export const currentMonth = () => koreaDate().slice(0, 7);
+export const formatDate = (value) => displayDate.format(new Date(value));
+export const formatTime = (value) => displayTime.format(new Date(value));
+export const money = (value) => currency.format(value) + '원';
+export const centerFee = (row) => row.billing?.center_fee ?? 0;
+export const instructorName = (row) => row.instructor?.display_name ?? '강사';
+
+function nextMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
+}
+
+export const sessionStatus = (row, now) => {
+  if (row.canceled_at) return 'canceled';
+  if (row.confirmed_at) return 'confirmed';
+  if (row.checked_in_at) return 'registered';
+  if (now === null || now < Date.parse(row.opens_at)) return 'scheduled';
+  if (now > Date.parse(row.closes_at)) return 'missed';
+  return 'available';
+};
+
+export const statuses = {
+  scheduled: '예정', available: '등록 가능', missed: '미등록',
+  registered: '출강 등록', confirmed: '확정', canceled: '취소',
+};
+
+function checked(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
+export async function getProfile(id, signal) {
+  return checked(await supabase.from('work_profiles').select('id,display_name,role')
+    .eq('id', id).abortSignal(signal).maybeSingle());
+}
+
+export async function getInstructors(signal) {
+  return checked(await supabase.from('work_profiles').select('id,display_name')
+    .eq('role', 'instructor').order('display_name').abortSignal(signal));
+}
+
+function sessionQuery(admin) {
+  return supabase.from('work_sessions').select(sessionFields + (admin ? ',billing:work_billing(center_fee)' : ''));
+}
+
+export async function getSessions(month, admin, signal) {
+  const all = [];
+  const size = 200;
+  for (let offset = 0; ; offset += size) {
+    const rows = checked(await sessionQuery(admin)
+      .gte('starts_at', month + '-01T00:00:00+09:00')
+      .lt('starts_at', nextMonth(month) + 'T00:00:00+09:00')
+      .order('starts_at').order('id').range(offset, offset + size - 1).abortSignal(signal));
+    all.push(...rows);
+    if (rows.length < size) return all;
+  }
+}
+
+export async function getSession(id, admin, signal) {
+  if (!uuid.test(id)) return null;
+  return checked(await sessionQuery(admin).eq('id', id).abortSignal(signal).maybeSingle());
+}
+
+export async function serverTime(signal) {
+  return checked(await supabase.rpc('work_now').abortSignal(signal));
+}
+
+export async function checkIn(id) {
+  return checked(await supabase.rpc('work_check_in', { p_id: id }));
+}
+
+export async function confirmSessions(ids) {
+  return checked(await supabase.rpc('work_verify', { p_ids: ids }));
+}
+
+export async function saveException(id, note, cancel) {
+  return checked(await supabase.rpc('work_exception', { p_id: id, p_note: note, p_cancel: cancel }));
+}
+
+export async function deleteSession(id) {
+  return checked(await supabase.from('work_sessions').delete().eq('id', id).select('id').single());
+}
+
+export function createDraft(row) {
+  return row ? {
+    instructor: row.instructor_id, center: row.center, course: row.course, location: row.location_note,
+    date: koreaDate(row.starts_at), time: inputTime.format(new Date(row.starts_at)), repeats: '1',
+    before: String((Date.parse(row.starts_at) - Date.parse(row.opens_at)) / 60_000),
+    after: String((Date.parse(row.closes_at) - Date.parse(row.starts_at)) / 60_000),
+    instructorFee: String(row.instructor_fee), centerFee: String(centerFee(row)),
+  } : {
+    instructor: '', center: '', course: '', location: '',
+    date: koreaDate(), time: '10:30', repeats: '1', before: '10', after: '30',
+    instructorFee: '', centerFee: '',
+  };
+}
+
+const integerIn = (value, min, max) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
+
+export function validateDraft(draft) {
+  const errors = {};
+  if (!uuid.test(draft.instructor)) errors.instructor = '담당 강사를 선택해 주세요.';
+  if (!draft.center.trim() || draft.center.trim().length > 100) errors.center = '기관명을 1~100자로 입력해 주세요.';
+  if (!draft.course.trim() || draft.course.trim().length > 100) errors.course = '과목명을 1~100자로 입력해 주세요.';
+  if (draft.location.trim().length > 300) errors.location = '300자 이내로 입력해 주세요.';
+  if (!isoDay.test(draft.date) || Number.isNaN(Date.parse(draft.date)) ||
+      new Date(draft.date).toISOString().slice(0,10) !== draft.date) errors.date = '수업 날짜를 확인해 주세요.';
+  if (!clockTime.test(draft.time)) errors.time = '시작 시간을 확인해 주세요.';
+  if (!integerIn(draft.repeats, 1, 16)) errors.repeats = '1~16회 사이의 정수를 입력해 주세요.';
+  if (!integerIn(draft.before, 0, 120)) errors.before = '0~120분 사이의 정수를 입력해 주세요.';
+  if (!integerIn(draft.after, 0, 180)) errors.after = '0~180분 사이의 정수를 입력해 주세요.';
+  if (!errors.before && !errors.after && !errors.time) {
+    const [hours, minutes] = draft.time.split(':').map(Number);
+    const starts = hours * 60 + minutes;
+    if (Number(draft.before) + Number(draft.after) === 0 || starts - Number(draft.before) < 0 ||
+        starts + Number(draft.after) >= 1440) {
+      errors.after = '등록 가능 시간은 수업일 안에서 1분 이상 지정해 주세요.';
+    }
+  }
+  if (!integerIn(draft.centerFee, 0, 100_000_000)) errors.centerFee = '기관 청구액을 원 단위 정수로 입력해 주세요.';
+  if (!integerIn(draft.instructorFee, 0, 100_000_000)) errors.instructorFee = '강사료를 원 단위 정수로 입력해 주세요.';
+  return errors;
+}
+
+export async function saveSessions(draft, id = null) {
+  const time = Date.parse(draft.date + 'T' + draft.time + ':00+09:00');
+  const starts = Array.from({ length: id ? 1 : Number(draft.repeats) }, (_, index) =>
+    new Date(time + index * 7 * 86_400_000).toISOString());
+  return checked(await supabase.rpc('work_save_sessions', {
+    p_id: id, p_instructor: draft.instructor, p_center: draft.center.trim(), p_course: draft.course.trim(),
+    p_location: draft.location.trim(), p_starts: starts, p_before: Number(draft.before), p_after: Number(draft.after),
+    p_instructor_fee: Number(draft.instructorFee), p_center_fee: Number(draft.centerFee),
+  }));
+}
+
+export function workError(error, fallback) {
+  if (error.code === '23505') return '같은 강사에게 같은 시작 시간의 배정이 이미 있어요.';
+  const messages = {
+    WORK_WINDOW_CLOSED: '등록 시간이 지났거나 아직 시작되지 않았어요. 일정을 새로 확인해 주세요.',
+    WORK_ALREADY_RECORDED: '이미 출강이 등록된 수업이에요. 대표 확인에서 내용을 검토해 주세요.',
+    WORK_INVALID_CHANGE: '이 수업은 현재 상태에서 변경할 수 없어요.',
+  };
+  return messages[error.message] ?? fallback;
+}

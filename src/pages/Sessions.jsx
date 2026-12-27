@@ -1,0 +1,143 @@
+import { useCallback, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useResource } from '../hooks/useResource';
+import { useWorkspace } from '../hooks/useAccount';
+import { centerFee, confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
+  getSession, instructorName, money, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
+import { CheckInButton, SessionBadge } from '../components/SessionUI';
+import { ResourcePanel } from '../components/Workspace';
+import SessionForm from '../components/SessionForm';
+import Button from '../components/Button';
+import Field from '../components/Field';
+import Flash from '../components/Flash';
+import PageHeader from '../components/PageHeader';
+import StatusPanel from '../components/StatusPanel';
+
+function Actions({ row, clock, onDone }) {
+  const [action, setAction] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  async function run(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (action === 'delete') {
+        await deleteSession(row.id);
+        navigate('/schedule', { replace: true, state: { notice: '미등록 배정을 삭제했어요.' } });
+      } else if (action === 'confirm') {
+        await confirmSessions([row.id]);
+        onDone('출강을 확정했어요.');
+      } else {
+        await saveException(row.id, note.trim(), action === 'cancel');
+        onDone(action === 'cancel' ? '수업을 취소했어요.' : '누락 출강을 반영했어요.');
+      }
+    } catch (problem) {
+      setError(workError(problem, '요청을 완료하지 못했어요.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const labels = { confirm: '출강 확정', cancel: '수업 취소', fix: '미등록 수업 보정', delete: '배정 삭제' };
+  const switchAction = (value) => { setAction(value); setError(''); setNote(''); };
+  const requiresNote = action === 'cancel' || action === 'fix';
+
+  return <div className="record-actions">
+    <div className="actions">
+      {!row.checked_in_at && !row.canceled_at && <Button variant="secondary" to={'/sessions/' + row.id + '/edit'}>배정 수정</Button>}
+      {row.checked_in_at && !row.confirmed_at && !row.canceled_at &&
+        <Button onClick={() => switchAction('confirm')}>출강 확정</Button>}
+      {!row.confirmed_at && !row.canceled_at &&
+        <Button variant="secondary" onClick={() => switchAction('cancel')}>수업 취소</Button>}
+      {!row.checked_in_at && !row.canceled_at && clock.value !== null && clock.value >= Date.parse(row.starts_at) &&
+        <Button variant="secondary" onClick={() => switchAction('fix')}>미등록 수업 보정</Button>}
+      {!row.checked_in_at && <Button variant="quiet" onClick={() => switchAction('delete')}>배정 삭제</Button>}
+    </div>
+    {action && <form className="panel confirmation" onSubmit={run}>
+      <h2>{labels[action]}</h2>
+      <Flash message={error} error />
+      {requiresNote && <Field name="exception-note" label="변경 사유" value={note} minLength={2} maxLength={160}
+        onChange={(e) => setNote(e.target.value)} required />}
+      <div className="actions">
+        <Button type="submit" disabled={busy}>{busy ? '처리 중…' : '이대로 처리'}</Button>
+        <Button disabled={busy} onClick={() => switchAction('')} variant="secondary">닫기</Button>
+      </div>
+    </form>}
+  </div>;
+}
+
+export function SessionDetail() {
+  const { id } = useParams();
+  const { admin, clock } = useWorkspace();
+  const { state } = useLocation();
+  const [message, setMessage] = useState(state?.notice ?? '');
+  const request = useCallback((signal) => getSession(id, admin, signal), [id, admin]);
+  const result = useResource(request);
+  const done = (notice) => { setMessage(notice); result.reload(); };
+  return <>
+    <Link className="back-link" to="/schedule">일정으로</Link>
+    <Flash message={message} />
+    <ResourcePanel result={result} item="수업">
+      {(row) => !row ? <StatusPanel title="열 수 있는 수업이 없어요" action={<Button to="/schedule">일정 확인</Button>} /> : <>
+        <PageHeader title={row.center} description={row.course} action={<SessionBadge status={sessionStatus(row, clock.value)} />} />
+        <div className="editor-grid">
+          <article className="panel">
+            <h2>수업 배정</h2>
+            <dl className="details">
+              <dt>시작</dt><dd>{formatDate(row.starts_at)} {formatTime(row.starts_at)}</dd>
+              <dt>강사</dt><dd>{instructorName(row)}</dd>
+              <dt>등록 시간</dt><dd>{formatTime(row.opens_at)} ~ {formatTime(row.closes_at)}</dd>
+              <dt>등록 기록</dt><dd>{row.checked_in_at ? formatDate(row.checked_in_at) + ' ' + formatTime(row.checked_in_at) : '대기'}</dd>
+              {row.location_note && <><dt>기관 안내</dt><dd>{row.location_note}</dd></>}
+              {row.checkin_note && <><dt>변경 사유</dt><dd>{row.checkin_note}</dd></>}
+            </dl>
+            {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('출강을 등록했어요.')} />}
+          </article>
+          <aside className="panel draft">
+            <h2>회당 정산</h2>
+            {admin && <p>기관 청구 기준 · <strong>{money(centerFee(row))}</strong></p>}
+            <p>강사 지급 기준 · <strong>{money(row.instructor_fee)}</strong></p>
+          </aside>
+        </div>
+        {admin && <Actions row={row} clock={clock} onDone={done} />}
+      </>}
+    </ResourcePanel>
+  </>;
+}
+
+export function SessionEditor({ edit = false }) {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const instructors = useResource(getInstructors);
+  const request = useCallback((signal) => edit ? getSession(id, true, signal) : Promise.resolve(null), [id, edit]);
+  const record = useResource(request);
+
+  async function save(draft) {
+    const stored = await saveSessions(draft, edit ? id : null);
+    navigate(edit || Number(draft.repeats) === 1 ? '/sessions/' + stored : '/schedule', {
+      state: { notice: edit ? '배정을 수정했어요.' : draft.repeats + '건의 수업을 배정했어요.' },
+    });
+  }
+
+  return <>
+    <Link className="back-link" to={edit ? '/sessions/' + id : '/schedule'}>일정으로</Link>
+    <PageHeader title={edit ? '수업 배정 수정' : '새 수업 배정'}
+      description="한국 시간 기준으로 일정을 지정하세요." />
+    <ResourcePanel result={instructors} item="강사">
+      {(people) => !people.length ? <StatusPanel title="등록된 강사가 없어요"
+        action={<Button to="/guide">계정 설정 안내</Button>} /> : (
+        <ResourcePanel result={record} item="배정">
+          {(original) => edit && (!original || original.checked_in_at || original.canceled_at)
+            ? <StatusPanel title="수정할 수 있는 배정이 없어요" action={<Button to="/schedule">일정 확인</Button>} />
+            : <SessionForm key={id ?? 'new'} initial={original} instructors={people}
+              onSave={save} cancelTo={edit ? '/sessions/' + id : '/schedule'} />}
+        </ResourcePanel>
+      )}
+    </ResourcePanel>
+  </>;
+}
