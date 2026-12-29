@@ -20,19 +20,20 @@ export async function registerCenter({ name, location_note }) {
   if (error) throw new Error('기관을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
 }
 
-export async function registerInstructor({ name, email, password }) {
-  const { error } = await supabase.functions.invoke('attendance-register-instructor', {
-    body: { name, email, password },
+export async function registerInstructor({ name, email }) {
+  const { data, error } = await supabase.functions.invoke('attendance-register-instructor', {
+    body: { name, email, initialPassword: 'generated' },
   });
-  if (!error) return;
+  if (!error && data?.temporaryPassword) return data.temporaryPassword;
+  if (!error) throw new Error('등록 결과를 확인하지 못했어요. 강사 목록을 확인해 주세요.');
 
   const detail = await error.context?.json?.().catch(() => null);
   const messages = {
     SESSION_REQUIRED: '로그인 상태를 확인해 주세요.',
     ADMIN_REQUIRED: '대표 계정만 강사를 등록할 수 있어요.',
     EMAIL_EXISTS: '이미 로그인 계정이 있는 이메일이에요. 등록 목록을 먼저 확인해 주세요.',
-    WEAK_PASSWORD: '비밀번호가 너무 단순해요. 다른 비밀번호를 사용해 주세요.',
-    INVALID_REGISTRATION: '강사 이름, 이메일, 비밀번호를 다시 확인해 주세요.',
+    UPDATE_REQUIRED: '앱을 새로고침한 뒤 다시 등록해 주세요.',
+    INVALID_REGISTRATION: '강사 이름과 이메일을 다시 확인해 주세요.',
   };
   throw new Error(messages[detail?.code] ?? '강사를 등록하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
 }

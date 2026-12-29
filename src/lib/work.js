@@ -46,7 +46,7 @@ function checked(result) {
 }
 
 export async function getProfile(id, signal) {
-  return checked(await supabase.from('work_profiles').select('id,display_name,role')
+  return checked(await supabase.from('work_profiles').select('id,display_name,role,must_change_password')
     .eq('id', id).abortSignal(signal).maybeSingle());
 }
 
@@ -83,6 +83,23 @@ export function getSessions(month, admin, signal) {
 export function getSchedule(start, end, signal) {
   return listSessions(start, end, signal);
 }
+
+export async function getAssignedDay(center, instructor, today, signal) {
+  function query() {
+    let request = supabase.from('work_sessions').select('starts_at').is('canceled_at', null);
+    if (center) request = request.eq('center', center);
+    if (uuid.test(instructor)) request = request.eq('instructor_id', instructor);
+    return request.limit(1).abortSignal(signal);
+  }
+  const boundary = today + 'T00:00:00+09:00';
+  const next = checked(await query().gte('starts_at', boundary).order('starts_at'))[0];
+  if (next) return koreaDate(next.starts_at);
+  const previous = checked(await query().lt('starts_at', boundary)
+    .order('starts_at', { ascending: false }))[0];
+  return previous ? koreaDate(previous.starts_at) : null;
+}
+
+export const isInstructorId = (value) => uuid.test(value);
 
 export async function getSession(id, signal, options) {
   if (!uuid.test(id)) return null;
@@ -163,6 +180,7 @@ export async function saveSessions(draft, id = null) {
 export function workError(error, fallback) {
   if (error.code === '23505') return '같은 강사에게 같은 시작 시간의 배정이 이미 있어요.';
   const messages = {
+    WORK_PASSWORD_CHANGE_REQUIRED: '비밀번호를 변경한 뒤 출강을 등록해 주세요.',
     WORK_WINDOW_CLOSED: '등록 시간이 지났거나 아직 시작되지 않았어요. 일정을 새로 확인해 주세요.',
     WORK_ALREADY_RECORDED: '이미 출강이 등록된 수업이에요. 대표 확인에서 내용을 검토해 주세요.',
     WORK_INVALID_CHANGE: '이 수업은 현재 상태에서 변경할 수 없어요.',

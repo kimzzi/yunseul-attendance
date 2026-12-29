@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { isDateKey, monthBounds, shiftDay, weekStart } from '../lib/calendar';
-import { formatDate, getSchedule, instructorName, koreaDate, sessionStatus, statuses } from '../lib/work';
+import { formatDate, getAssignedDay, getSchedule, instructorName, isInstructorId, koreaDate, sessionStatus, statuses } from '../lib/work';
 import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
 import { SessionRow } from '../components/SessionUI';
@@ -25,7 +25,7 @@ function groupSessions(rows) {
   return byDay;
 }
 
-function ScheduleFilters({ centers, instructors, admin, filters, onChange }) {
+function ScheduleFilters({ centers, instructors, admin, filters, selectedInstructor, onChange }) {
   const active = Object.values(filters).filter(Boolean).length;
   const update = (name, value) => onChange({ ...filters, [name]: value });
   return <details className="schedule-filters">
@@ -41,7 +41,7 @@ function ScheduleFilters({ centers, instructors, admin, filters, onChange }) {
         onChange={(event) => update('instructor', event.target.value)}>
         <option value="">전체 강사</option>
         {filters.instructor && !instructors.has(filters.instructor) &&
-          <option value={filters.instructor}>선택한 강사</option>}
+          <option value={filters.instructor}>{selectedInstructor || '선택한 강사'}</option>}
         {[...instructors].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </Field>}
       <Field name="schedule-status" label="상태" as="select" value={filters.status}
@@ -60,16 +60,28 @@ export default function Schedule() {
   const [params, setParams] = useSearchParams();
   const today = koreaDate(clock.value ?? Date.now());
   const selected = params.get('date');
-  const day = isDateKey(selected) ? selected : today;
+  const center = admin ? params.get('center')?.slice(0, 100) ?? '' : '';
+  const instructorParam = params.get('instructor');
+  const instructor = admin && isInstructorId(instructorParam) ? instructorParam : '';
+  const selectedInstructor = instructor ? params.get('instructorName')?.slice(0, 80) ?? '' : '';
+  const hasScope = Boolean(center || instructor);
+  const findDate = hasScope && !isDateKey(selected);
+  const lookup = useCallback((signal) => findDate
+    ? getAssignedDay(center, instructor, today, signal) : Promise.resolve(null), [findDate, center, instructor, today]);
+  const assignedDate = useResource(lookup);
+  const locating = findDate && assignedDate.status === 'loading';
+  const day = isDateKey(selected) ? selected : assignedDate.data ?? today;
   const mode = params.get('view') === 'month' ? 'month' : 'day';
   const week = weekStart(day);
   const month = day.slice(0, 7);
   const monthRange = monthBounds(month);
   const start = weekStart(monthRange.start);
   const end = shiftDay(weekStart(shiftDay(monthRange.end, -1)), 7);
-  const request = useCallback((signal) => getSchedule(start, end, signal), [start, end]);
+  const request = useCallback((signal) => locating ? Promise.resolve(noRows) : getSchedule(start, end, signal),
+    [start, end, locating]);
   const result = useResource(request);
-  const [filters, setFilters] = useState({ center: '', instructor: '', status: '' });
+  const [personalCenter, setPersonalCenter] = useState('');
+  const filters = { center: admin ? center : personalCenter, instructor, status: params.get('status') ?? '' };
   const [receipts, setReceipts] = useState({});
   const [notice, setNotice] = useState(state?.notice ?? '');
 
@@ -84,10 +96,25 @@ export default function Schedule() {
 
   function selectDate(date, view = mode) {
     if (!isDateKey(date)) return;
-    const next = { date };
-    if (view === 'month') next.view = 'month';
+    const next = new URLSearchParams(params);
+    next.set('date', date);
+    if (view === 'month') next.set('view', 'month');
+    else next.delete('view');
     setParams(next, { replace: true });
     setNotice('');
+  }
+
+  function setFilters(values) {
+    const next = new URLSearchParams(params);
+    next.set('date', day);
+    if (!admin) setPersonalCenter(values.center);
+    if (values.instructor !== instructor) next.delete('instructorName');
+    for (const [key, value] of Object.entries(values)) {
+      if (key === 'center' && !admin) continue;
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setParams(next, { replace: true });
   }
 
   function registered(id, timestamp) {
@@ -105,25 +132,30 @@ export default function Schedule() {
   const hasFilters = Object.values(filters).some(Boolean);
   const dayLabel = (day === today ? '오늘 · ' : '') + formatDate(day);
   const monthLabel = Number(month.slice(-2)) + '월 일정';
+  const scopeLabel = [center, selectedInstructor || instructors.get(instructor)].filter(Boolean).join(' · ');
+  const newAssignment = new URLSearchParams({ date: day });
+  if (center) newAssignment.set('center', center);
+  if (instructor) newAssignment.set('instructor', instructor);
 
   return <div className="schedule-view">
-    <PageHeader title={admin ? '전체 출강 일정' : '내 출강 일정'}
-      action={admin && <Button to="/sessions/new">+ 수업 배정</Button>} />
+    <PageHeader compact title={hasScope ? '수업 배정 내역' : admin ? '전체 출강 일정' : '내 출강 일정'}
+      description={scopeLabel || undefined}
+      action={admin && <Button to={'/sessions/new?' + newAssignment.toString()}>+ 수업 배정</Button>} />
     <ScheduleCalendar day={day} today={today} start={week} counts={counts} mode={mode}
       onDay={selectDate} onMode={(view) => selectDate(day, view)} />
     {clock.failed && <StatusPanel kind="error" title="서버 시각을 확인하지 못했어요"
       action={<Button onClick={retryClock}>시각 다시 확인</Button>} />}
     <Flash message={notice} />
-    <ResourcePanel result={result} item="일정">
+    <ResourcePanel result={locating ? assignedDate : result} item="일정">
       {() => <>
         <ScheduleFilters centers={centers} instructors={instructors} admin={admin}
-          filters={filters} onChange={setFilters} />
+          filters={filters} selectedInstructor={selectedInstructor} onChange={setFilters} />
         <section className="schedule-section" aria-labelledby="schedule-day">
           <div className="schedule-section-head">
             <h2 id="schedule-day">{mode === 'day' ? dayLabel : monthLabel}</h2>
             <p className="schedule-count" aria-live="polite">{total}건</p>
           </div>
-          {total === 0 ? <StatusPanel title={hasFilters ? '조건에 맞는 일정이 없어요' : '배정된 수업이 없어요'} />
+          {total === 0 ? <StatusPanel kind="empty" title={hasFilters ? '조건에 맞는 일정이 없어요' : '배정된 수업이 없어요'} />
             : visible.filter(([, rows]) => rows.length).map(([date, rows]) => (
               <div className="schedule-day-group" key={date}>
                 {rows.map((row) => <SessionRow key={row.id} row={row} clock={clock}

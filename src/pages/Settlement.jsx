@@ -95,7 +95,7 @@ function SettlementContent({ sessions, centers, admin, month, onConfirmed }) {
         <option value="all">전체 상태</option><option value="waiting">확정 대기</option><option value="confirmed">확정</option>
       </select></label>
     </div>
-    {!visible.length ? <StatusPanel title={search || filter !== 'all'
+    {!visible.length ? <StatusPanel kind="empty" title={search || filter !== 'all'
       ? '조건에 맞는 정산 내역이 없어요' : '이 달에 등록된 출강이 없어요'} /> : <>
       <dl className="metrics">
         <Metric label="출강 건수" value={visible.length + '건'} />
@@ -151,7 +151,7 @@ export default function Settlement({ mode }) {
   const title = centers ? '기관 정산' : admin ? '강사 정산' : '내 정산';
 
   return <>
-    <PageHeader title={title} description={centers
+    <PageHeader compact title={title} description={centers
       ? '수업일 기준으로 월별 기관 청구 예정액과 확정액을 확인하세요.'
       : '수업일 기준으로 월별 강사료 예정액과 확정액을 확인하세요.'} />
     <div className="toolbar"><MonthControl value={month} onChange={(value) => { setMonth(value); setMessage(''); }} /></div>

@@ -19,9 +19,13 @@ export function ResourcePanel({ result, item, children }) {
   return children(result.data);
 }
 
-function MemberWorkspace({ profile }) {
+function MemberWorkspace({ profile, reloadProfile }) {
   const { clock, retryClock } = useServerClock();
-  return <WorkspaceProvider profile={profile} clock={clock} retryClock={retryClock}>
+  const { pathname } = useLocation();
+  if (profile.must_change_password && pathname !== '/account/password') {
+    return <Navigate to="/account/password" replace />;
+  }
+  return <WorkspaceProvider profile={profile} clock={clock} retryClock={retryClock} reloadProfile={reloadProfile}>
     <SignedInShell profile={profile}><Outlet /></SignedInShell>
   </WorkspaceProvider>;
 }
@@ -30,7 +34,7 @@ function ProfileGate({ userId }) {
   const request = useCallback((signal) => getProfile(userId, signal), [userId]);
   const result = useResource(request);
   return <ResourcePanel result={result} item="계정">
-    {(profile) => profile ? <MemberWorkspace key={profile.id} profile={profile} /> : (
+    {(profile) => profile ? <MemberWorkspace key={profile.id} profile={profile} reloadProfile={result.reload} /> : (
       <SignedInShell><StatusPanel title="대표에게 계정 연결을 요청해 주세요">
         로그인 계정의 대표·강사 권한이 아직 등록되지 않았어요.
       </StatusPanel></SignedInShell>
@@ -40,11 +44,11 @@ function ProfileGate({ userId }) {
 
 export function AuthGate() {
   const { session, configured } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   if (!configured) return <StatusPanel title="Supabase 연결이 필요해요"
     action={<Button to="/guide">연결 안내 보기</Button>}>프로젝트 URL과 공개용 키를 설정해 주세요.</StatusPanel>;
   if (session === undefined) return <StatusPanel kind="loading" title="로그인 상태 확인 중" />;
-  if (session === null) return <Navigate to="/login" state={{ returnTo: pathname }} replace />;
+  if (session === null) return <Navigate to="/login" state={{ returnTo: pathname + search }} replace />;
   return <ProfileGate key={session.user.id} userId={session.user.id} />;
 }
 
@@ -57,7 +61,7 @@ export function AdminGate() {
 export function Layout() {
   const { session } = useAuth();
   const { pathname } = useLocation();
-  const inWorkspace = session && /^\/(schedule|sessions|settlement|centers|instructors)(?:\/|$)/.test(pathname);
+  const inWorkspace = session && /^\/(schedule|sessions|settlement|centers|instructors|account)(?:\/|$)/.test(pathname);
   return (
     <>
       <header className="topbar">
@@ -100,7 +104,7 @@ function SignedInShell({ profile, children }) {
   return (
     <>
       <div className={'workspace-bar' + (profile?.role === 'admin' ? ' workspace-bar--admin' : '')}>
-        {profile && <nav aria-label="업무 메뉴">
+        {profile && !profile.must_change_password && <nav aria-label="업무 메뉴">
           <NavLink to="/schedule" end>{profile.role === 'admin' ? '전체 일정' : '내 일정'}</NavLink>
           {profile.role === 'admin' && <>
             <NavLink to="/centers">기관 관리</NavLink>
@@ -111,6 +115,8 @@ function SignedInShell({ profile, children }) {
         </nav>}
         <div className="account">
           {profile && <span>{profile.display_name} · {profile.role === 'admin' ? '대표' : '강사'}</span>}
+          {profile?.role === 'instructor' && !profile.must_change_password &&
+            <Button to="/account/password" variant="quiet">비밀번호 변경</Button>}
           <Button onClick={signOut} disabled={busy} variant="quiet">{busy ? '정리 중…' : '로그아웃'}</Button>
         </div>
       </div>

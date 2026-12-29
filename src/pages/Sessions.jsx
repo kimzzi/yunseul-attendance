@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
 import { getCenters } from '../lib/directory';
+import { isDateKey } from '../lib/calendar';
 import { confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
   getSession, instructorName, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
 import { CheckInButton, SessionBadge } from '../components/SessionUI';
@@ -110,6 +111,9 @@ export function SessionDetail() {
 export function SessionEditor({ edit = false }) {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const scheduleParams = new URLSearchParams(params);
+  const schedule = '/schedule' + (scheduleParams.size ? '?' + scheduleParams.toString() : '');
   const instructors = useResource(getInstructors);
   const centers = useResource(getCenters);
   const request = useCallback((signal) => edit ? getSession(id, signal, { rates: true, billing: true }) : Promise.resolve(null), [id, edit]);
@@ -117,13 +121,14 @@ export function SessionEditor({ edit = false }) {
 
   async function save(draft) {
     const stored = await saveSessions(draft, edit ? id : null);
-    navigate(edit || Number(draft.repeats) === 1 ? '/sessions/' + stored : '/schedule', {
-      state: { notice: edit ? '배정을 수정했어요.' : draft.repeats + '건의 수업을 배정했어요.' },
+    navigate(edit || Number(draft.repeats) === 1 ? '/sessions/' + stored : schedule, {
+      state: { scheduleSearch: scheduleParams.size ? '?' + scheduleParams.toString() : '',
+        notice: edit ? '배정을 수정했어요.' : draft.repeats + '건의 수업을 배정했어요.' },
     });
   }
 
   return <>
-    <Link className="back-link" to={edit ? '/sessions/' + id : '/schedule'}>일정으로</Link>
+    <Link className="back-link" to={edit ? '/sessions/' + id : schedule}>일정으로</Link>
     <PageHeader title={edit ? '수업 배정 수정' : '새 수업 배정'}
       description="한국 시간 기준으로 일정을 지정하세요." />
     <ResourcePanel result={instructors} item="강사">
@@ -139,8 +144,16 @@ export function SessionEditor({ edit = false }) {
                 {!people.length && <Button to="/instructors">강사 관리</Button>}
               </div>} />;
             }
+            const center = !edit && places.find((place) => place.name === params.get('center'));
+            const staff = !edit && people.find((person) => person.id === params.get('instructor'));
+            const date = !edit && params.get('date');
+            const defaults = {
+              ...(center && { center: center.name, location: center.location_note }),
+              ...(staff && { instructor: staff.id }),
+              ...(isDateKey(date) && { date }),
+            };
             return <SessionForm key={id ?? 'new'} initial={original} instructors={people} centers={places}
-              onSave={save} cancelTo={edit ? '/sessions/' + id : '/schedule'} />;
+              defaults={defaults} onSave={save} cancelTo={edit ? '/sessions/' + id : schedule} />;
           }}
         </ResourcePanel>}
       </ResourcePanel>}

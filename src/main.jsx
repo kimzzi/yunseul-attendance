@@ -5,6 +5,7 @@ import { AuthProvider } from './hooks/useAccount';
 import { AdminGate, AuthGate, Layout } from './components/Workspace';
 import { Guide, Home, Login, NotFound } from './pages/Public';
 import Schedule from './pages/Schedule';
+import Password from './pages/Password';
 import Directory from './pages/Directory';
 import { SessionDetail, SessionEditor } from './pages/Sessions';
 import Settlement from './pages/Settlement';
@@ -18,6 +19,7 @@ createRoot(document.getElementById('root')).render(
       <Route path="guide" element={<Guide />} />
       <Route element={<AuthGate />}>
         <Route path="schedule" element={<Schedule />} />
+        <Route path="account/password" element={<Password />} />
         <Route path="sessions/:id" element={<SessionDetail />} />
         <Route path="settlement/instructors" element={<Settlement mode="instructors" />} />
         <Route element={<AdminGate />}>

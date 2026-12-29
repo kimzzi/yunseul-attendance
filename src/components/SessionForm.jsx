@@ -4,8 +4,8 @@ import Button from './Button';
 import Field from './Field';
 import Flash from './Flash';
 
-export default function SessionForm({ initial, instructors, centers, onSave, cancelTo }) {
-  const [draft, setDraft] = useState(() => createDraft(initial));
+export default function SessionForm({ initial, instructors, centers, defaults, onSave, cancelTo }) {
+  const [draft, setDraft] = useState(() => ({ ...createDraft(initial), ...defaults }));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -65,7 +65,7 @@ export default function SessionForm({ initial, instructors, centers, onSave, can
           <Field {...props('before')} label="수업 시작 전 (분)" type="number" min={0} max={120} required />
           <Field {...props('after')} label="수업 시작 후 (분)" type="number" min={0} max={180} required />
         </div>
-        <h2>회당 정산 단가</h2>
+        <h2>회당 강사료·기관 청구액</h2>
         <div className="form-grid">
           <Field {...props('centerFee')} label="기관 청구액 (원)" type="number" min={0} step={1} required />
           <Field {...props('instructorFee')} label="강사료 (원)" type="number" min={0} step={1} required />

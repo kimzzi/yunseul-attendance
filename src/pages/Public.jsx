@@ -45,7 +45,7 @@ export function Login() {
   const [pending, setPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const returnTo = state?.returnTo;
-  const target = typeof returnTo === 'string' && /^\/(schedule|sessions|settlement|centers|instructors)(?:\/|$)/.test(returnTo)
+  const target = typeof returnTo === 'string' && /^\/(schedule|sessions|settlement|centers|instructors|account)(?:[/?]|$)/.test(returnTo)
     ? returnTo : '/schedule';
 
   if (session) return <Navigate to={target} replace />;
@@ -83,24 +83,21 @@ export function Login() {
 
 export function Guide() {
   return <>
-    <PageHeader title="사용 안내" description="출강 등록 시간과 정산 기준을 확인하세요." />
+    <PageHeader compact title="사용 안내" />
     <div className="guide-grid">
       <section className="panel"><h2>강사</h2>
         <ol>
-          <li>대표가 등록한 계정으로 로그인해 내 일정을 엽니다.</li>
-          <li>내 일정은 오늘부터 열립니다. 요일이나 날짜를 누르고 기관·상태 필터로 필요한 수업을 찾아요.</li>
-          <li>수업일에 대표가 정한 시간 동안 출강 등록 버튼을 누릅니다.</li>
-          <li>내 정산에서 월별 등록 내역, 확정 내역과 금액을 확인합니다.</li>
+          <li><strong>첫 로그인</strong> · 안내받은 이메일과 초기 비밀번호로 로그인한 뒤 개인 비밀번호를 설정합니다.</li>
+          <li><strong>출강 등록</strong> · <strong>내 일정</strong>에서 날짜를 선택하고 등록 가능 시간에 <strong>출강 등록</strong>을 누릅니다.</li>
+          <li><strong>정산 확인</strong> · <strong>내 정산</strong>에서 월별 출강 내역과 강사료를 확인합니다.</li>
         </ol>
       </section>
       <section className="panel"><h2>대표</h2>
         <ol>
-          <li><strong>기관 관리 → 기관 등록</strong>과 <strong>강사 관리 → 강사 등록</strong>에서 배정할 기관과 강사를 추가합니다.</li>
-          <li>전체 일정에서 수업을 배정하고 시각, 출강 등록 시간과 단가를 지정합니다.</li>
-          <li>일정에서 누락·취소 건을 처리하고, 등록된 수업을 확인해 확정합니다.</li>
-          <li>기관 정산과 강사 정산에서 월별 예정액과 확정액을 확인합니다.</li>
+          <li><strong>기관·강사 관리</strong> · 기관과 강사를 등록하고, 목록에서 이름을 눌러 배정된 과목과 일정을 확인합니다.</li>
+          <li><strong>수업 배정</strong> · 기관, 강사, 수업 시간, 등록 가능 시간, 강사료와 기관 청구액을 설정합니다.</li>
+          <li><strong>출강·정산 확인</strong> · 출강 기록을 검토하고 월별 기관 청구액과 강사료를 확인합니다.</li>
         </ol>
-
       </section>
     </div>
   </>;

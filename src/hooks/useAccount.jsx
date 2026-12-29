@@ -18,8 +18,8 @@ export function useAuth() {
   return useContext(Auth);
 }
 
-export function WorkspaceProvider({ profile, clock, retryClock, children }) {
-  return <Workspace.Provider value={{ profile, admin: profile.role === 'admin', clock, retryClock }}>{children}</Workspace.Provider>;
+export function WorkspaceProvider({ profile, clock, retryClock, reloadProfile, children }) {
+  return <Workspace.Provider value={{ profile, admin: profile.role === 'admin', clock, retryClock, reloadProfile }}>{children}</Workspace.Provider>;
 }
 
 export function useWorkspace() {

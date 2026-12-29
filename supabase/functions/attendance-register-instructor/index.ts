@@ -4,10 +4,11 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Cache-Control': 'no-store',
 };
 
-function reply(status: number, code: string) {
-  return Response.json({ code }, { status, headers: cors });
+function reply(status: number, code: string, result: Record<string, string> = {}) {
+  return Response.json({ code, ...result }, { status, headers: cors });
 }
 
 function apiKey(variable: string, fallback: string) {
@@ -20,14 +21,12 @@ function parseRegistration(value: unknown) {
   const input = value as Record<string, unknown>;
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-  const password = typeof input.password === 'string' ? input.password : '';
 
   if (!name || name.length > 80 || email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      password.trim().length < 12 || new TextEncoder().encode(password).length > 72) {
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return null;
   }
-  return { name, email, password };
+  return { name, email };
 }
 
 Deno.serve(async (request) => {
@@ -50,25 +49,27 @@ Deno.serve(async (request) => {
     if (profileError) return reply(500, 'REGISTRATION_FAILED');
     if (profile?.role !== 'admin') return reply(403, 'ADMIN_REQUIRED');
 
-    const input = parseRegistration(await request.json().catch(() => null));
+    const requestBody = await request.json().catch(() => null);
+    if (requestBody?.initialPassword !== 'generated') return reply(400, 'UPDATE_REQUIRED');
+    const input = parseRegistration(requestBody);
     if (!input) return reply(400, 'INVALID_REGISTRATION');
 
     const admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), options);
+    const temporaryPassword = crypto.randomUUID().replaceAll('-', '').slice(0, 16) + 'Aa!';
     const { error } = await admin.auth.admin.createUser({
       email: input.email,
-      password: input.password,
+      password: temporaryPassword,
       email_confirm: true,
-      app_metadata: { yunseul_attendance_instructor: input.name },
+      app_metadata: { yunseul_attendance_instructor: input.name, yunseul_attendance_password_pending: true },
     });
     if (error?.code === 'email_exists' || error?.code === 'user_already_exists') {
       return reply(409, 'EMAIL_EXISTS');
     }
-    if (error?.code === 'weak_password') return reply(400, 'WEAK_PASSWORD');
     if (error?.code === 'email_address_invalid' || error?.code === 'validation_failed') {
       return reply(400, 'INVALID_REGISTRATION');
     }
     if (error) return reply(502, 'REGISTRATION_FAILED');
-    return reply(201, 'INSTRUCTOR_REGISTERED');
+    return reply(201, 'INSTRUCTOR_REGISTERED', { temporaryPassword });
   } catch {
     return reply(500, 'REGISTRATION_FAILED');
   }
