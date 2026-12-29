@@ -36,8 +36,8 @@ export const sessionStatus = (row, now) => {
 };
 
 export const statuses = {
-  scheduled: '예정', available: '등록 가능', missed: '미등록',
-  registered: '출강 등록', confirmed: '확정', canceled: '취소',
+  scheduled: '예정', available: '시작 가능', missed: '미등록',
+  registered: '시작 기록 완료', confirmed: '확정', canceled: '취소',
 };
 
 function checked(result) {
@@ -180,9 +180,9 @@ export async function saveSessions(draft, id = null) {
 export function workError(error, fallback) {
   if (error.code === '23505') return '같은 강사에게 같은 시작 시간의 배정이 이미 있어요.';
   const messages = {
-    WORK_PASSWORD_CHANGE_REQUIRED: '비밀번호를 변경한 뒤 출강을 등록해 주세요.',
+    WORK_PASSWORD_CHANGE_REQUIRED: '비밀번호를 변경한 뒤 수업 시작을 기록해 주세요.',
     WORK_WINDOW_CLOSED: '등록 시간이 지났거나 아직 시작되지 않았어요. 일정을 새로 확인해 주세요.',
-    WORK_ALREADY_RECORDED: '이미 출강이 등록된 수업이에요. 대표 확인에서 내용을 검토해 주세요.',
+    WORK_ALREADY_RECORDED: '이미 시작이 기록된 수업이에요. 등록 내역을 확인해 주세요.',
     WORK_INVALID_CHANGE: '이 수업은 현재 상태에서 변경할 수 없어요.',
   };
   return messages[error.message] ?? fallback;

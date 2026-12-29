@@ -35,9 +35,9 @@ export function CheckInButton({ row, clock, onDone, compact = false }) {
 
   return <div className="checkin">
     <Button onClick={register} disabled={busy || status !== 'available'} variant="primary">
-      {busy ? '등록 중…' : '출강 등록'}
+      {busy ? '등록 중…' : '수업 시작'}
     </Button>
-    {!compact && <p className="subtext">{formatTime(row.opens_at)} ~ {formatTime(row.closes_at)} 등록 가능</p>}
+    {!compact && <p className="subtext">{formatTime(row.opens_at)} ~ {formatTime(row.closes_at)} 시작 기록 가능</p>}
     <Flash message={error} error />
   </div>;
 }

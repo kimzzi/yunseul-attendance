@@ -96,9 +96,9 @@ function SettlementContent({ sessions, centers, admin, month, onConfirmed }) {
       </select></label>
     </div>
     {!visible.length ? <StatusPanel kind="empty" title={search || filter !== 'all'
-      ? '조건에 맞는 정산 내역이 없어요' : '이 달에 등록된 출강이 없어요'} /> : <>
+      ? '조건에 맞는 정산 내역이 없어요' : '이달에 등록된 수업이 없어요'} /> : <>
       <dl className="metrics">
-        <Metric label="출강 건수" value={visible.length + '건'} />
+        <Metric label="수업 건수" value={visible.length + '건'} />
         <Metric label="확정 대기 금액" value={money(totals.waiting)} />
         <Metric label="확정 금액" value={money(totals.confirmed)} />
       </dl>
@@ -107,7 +107,7 @@ function SettlementContent({ sessions, centers, admin, month, onConfirmed }) {
         {admin && waiting.length > 0 && <Button disabled={busy} onClick={() => setReview(true)}>표시된 대기 {waiting.length}건 확정</Button>}
       </div>
       {admin && review && <div className="panel confirmation">
-        <h2>출강 {waiting.length}건을 확정할까요?</h2>
+        <h2>수업 {waiting.length}건을 확정할까요?</h2>
         <p>현재 조회에 표시된 확정 대기 건을 기관 정산과 강사 정산에 함께 확정합니다.</p>
         <Flash message={error} error />
         <div className="actions">
@@ -119,7 +119,7 @@ function SettlementContent({ sessions, centers, admin, month, onConfirmed }) {
         <h2>{centers ? '기관별 합계' : '강사별 합계'}</h2>
         <div className="table-scroll" role="region" aria-label="정산 합계표" tabIndex={0}>
           <table>
-            <thead><tr><th scope="col">{centers ? '기관' : '강사'}</th><th scope="col">출강</th>
+            <thead><tr><th scope="col">{centers ? '기관' : '강사'}</th><th scope="col">수업</th>
               <th scope="col">확정 대기</th><th scope="col">확정</th><th scope="col">합계</th></tr></thead>
             <tbody>{groups.map((group) => <tr key={group.key}><th scope="row">{group.label}</th>
               <td>{group.count}건</td><td>{money(group.waiting)}</td><td>{money(group.confirmed)}</td>
@@ -128,7 +128,7 @@ function SettlementContent({ sessions, centers, admin, month, onConfirmed }) {
         </div>
       </section>
       <section className="schedule-section">
-        <h2>출강 내역</h2>
+        <h2>수업 내역</h2>
         {visible.map((row) => <article className="session-row" key={row.id}>
           <div className="session-time"><span>{formatDate(row.starts_at)}</span><strong>{formatTime(row.starts_at)}</strong></div>
           <div className="session-main"><h3><Link to={'/sessions/' + row.id}>{row.center}</Link></h3>

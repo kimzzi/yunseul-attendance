@@ -120,7 +120,7 @@ export default function Schedule() {
 
   function registered(id, timestamp) {
     setReceipts((current) => ({ ...current, [id]: timestamp }));
-    setNotice('출강을 등록했어요. 월별 정산에 반영됐습니다.');
+    setNotice('수업 시작을 기록했어요. 월별 정산에 반영됐습니다.');
   }
 
   const inScope = mode === 'day' ? [[day, groups.get(day) ?? noRows]]
@@ -148,7 +148,7 @@ export default function Schedule() {
   if (instructor) newAssignment.set('instructor', instructor);
 
   return <div className="schedule-view">
-    <PageHeader compact title={hasScope ? '수업 배정 내역' : admin ? '전체 출강 일정' : '내 출강 일정'}
+    <PageHeader compact title={hasScope ? '수업 배정 내역' : admin ? '전체 수업 일정' : '내 수업 일정'}
       description={scopeLabel || undefined}
       action={admin && <Button to={'/sessions/new?' + newAssignment.toString()}>+ 수업 배정</Button>} />
     <ScheduleCalendar day={day} today={today} start={week} counts={counts} mode={mode}

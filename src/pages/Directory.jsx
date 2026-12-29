@@ -18,7 +18,7 @@ const directoryKinds = {
   },
   instructors: {
     name: '강사',
-    description: '강사의 출강 앱 로그인 계정을 만들고 수업 배정에 연결하세요.',
+    description: '강사의 로그인 계정을 만들고 수업 배정에 연결하세요.',
     load: getInstructorDirectory,
     save: registerInstructor,
   },

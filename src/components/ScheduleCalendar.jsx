@@ -4,7 +4,7 @@ import Button from './Button';
 import { MonthControl } from './SessionUI';
 
 export default function ScheduleCalendar({ day, today, start, counts, mode, onDay, onMode }) {
-  return <section className="schedule-calendar" aria-label="출강 날짜 선택">
+  return <section className="schedule-calendar" aria-label="수업 날짜 선택">
     <div className="calendar-top">
       <div className="view-switch" role="group" aria-label="일정 보기">
         <button type="button" aria-pressed={mode === 'day'} onClick={() => onMode('day')}>일별</button>

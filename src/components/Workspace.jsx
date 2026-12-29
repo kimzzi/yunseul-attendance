@@ -94,13 +94,13 @@ export function Layout() {
       {profile && !profile.must_change_password ? <WorkspaceNavigation profile={profile} /> : session === null &&
         <nav className="guest-nav" aria-label="둘러보기">
           <Button to={pathname === '/guide' ? '/schedule' : '/guide'} variant="secondary">
-            {pathname === '/guide' ? '출강 일정' : '사용 안내'}
+            {pathname === '/guide' ? '수업 일정' : '사용 안내'}
           </Button>
         </nav>}
       <Flash message={error} error />
       <div className="transition" key={pathname}><Outlet /></div>
     </main>
-    <footer className="shell footer"><span>윤슬교육개발원</span><span>미션 1-2 · 출강 확인과 월별 정산</span></footer>
+    <footer className="shell footer"><span>윤슬교육개발원</span><span>미션 1-2 · 수업 확인과 월별 정산</span></footer>
   </>;
 }
 

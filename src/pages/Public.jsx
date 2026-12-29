@@ -11,24 +11,24 @@ import StatusPanel from '../components/StatusPanel';
 export function Home() {
   return <div className="home">
     <section className="home-intro">
-      <h1>오늘의 출강이 월말의 정산으로</h1>
-      <p>수업을 확인하고 출강을 등록하세요.</p>
+      <h1>오늘의 수업이 월말의 정산으로</h1>
+      <p>일정을 확인하고 수업 시작을 기록하세요.</p>
     </section>
     <nav className="home-links" aria-label="주요 업무">
       <Link className="home-link" to="/schedule">
-        <span><strong>출강 일정</strong><small>수업 확인·출강 등록</small></span>
+        <span><strong>수업일정</strong><small>수업일정확인 및 등록</small></span>
         <span aria-hidden="true">›</span>
       </Link>
       <Link className="home-link" to="/settlement/instructors">
-        <span><strong>월별 정산</strong><small>출강 내역·강사료 확인</small></span>
+        <span><strong>월별정산</strong><small>출강 내역, 강사료 확인</small></span>
         <span aria-hidden="true">›</span>
       </Link>
     </nav>
     <section className="home-example" aria-labelledby="home-example-title">
-      <h2 id="home-example-title">출강 일정 예시</h2>
+      <h2 id="home-example-title">수업 일정 예시</h2>
       <article className="home-example-card">
         <div className="home-example-meta">
-          <span>토요일 오후 2:30</span><span className="badge badge--available">등록 가능</span>
+          <span>토요일 오후 2:30</span><span className="badge badge--available">수업시작</span>
         </div>
         <h3>가 주간보호센터</h3>
         <p>신체레크리에이션</p>
@@ -65,7 +65,7 @@ export function Login() {
   }
 
   return <section className="narrow">
-    <PageHeader title="로그인" description="대표 또는 강사 계정으로 출강 일정을 확인하세요." />
+    <PageHeader title="로그인" description="대표 또는 강사 계정으로 수업 일정을 확인하세요." />
     {!configured ? <StatusPanel title="Supabase 연결이 필요해요" action={<Button to="/guide">연결 안내 보기</Button>} />
       : session === undefined ? <StatusPanel kind="loading" title="로그인 상태 확인 중" />
         : <form className="panel" onSubmit={submit} aria-busy={pending}>
@@ -88,15 +88,15 @@ export function Guide() {
       <section className="panel"><h2>강사</h2>
         <ol>
           <li><strong>첫 로그인</strong> · 안내받은 이메일과 초기 비밀번호로 로그인한 뒤 개인 비밀번호를 설정합니다.</li>
-          <li><strong>출강 등록</strong> · <strong>내 일정</strong>에서 날짜를 선택하고 등록 가능 시간에 <strong>출강 등록</strong>을 누릅니다.</li>
-          <li><strong>정산 확인</strong> · <strong>내 정산</strong>에서 월별 출강 내역과 강사료를 확인합니다.</li>
+          <li><strong>수업 시작</strong> · <strong>내 일정</strong>에서 날짜를 선택합니다. 시작 가능 시간에 <strong>수업 시작</strong>을 누릅니다.</li>
+          <li><strong>정산 확인</strong> · <strong>내 정산</strong>에서 월별 수업 내역과 강사료를 확인합니다.</li>
         </ol>
       </section>
       <section className="panel"><h2>대표</h2>
         <ol>
           <li><strong>기관·강사 관리</strong> · 기관과 강사를 등록하고, 목록에서 이름을 눌러 배정된 과목과 일정을 확인합니다.</li>
           <li><strong>수업 배정</strong> · 기관, 강사, 수업 시간, 등록 가능 시간, 강사료와 기관 청구액을 설정합니다.</li>
-          <li><strong>출강·정산 확인</strong> · 출강 기록을 검토하고 월별 기관 청구액과 강사료를 확인합니다.</li>
+          <li><strong>수업·정산 확인</strong> · 수업 기록을 검토하고 월별 기관 청구액과 강사료를 확인합니다.</li>
         </ol>
       </section>
     </div>

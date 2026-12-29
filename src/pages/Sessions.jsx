@@ -33,10 +33,10 @@ function Actions({ row, clock, onDone }) {
         navigate('/schedule', { replace: true, state: { notice: '미등록 배정을 삭제했어요.' } });
       } else if (action === 'confirm') {
         await confirmSessions([row.id]);
-        onDone('출강을 확정했어요.');
+        onDone('수업을 확정했어요.');
       } else {
         await saveException(row.id, note.trim(), action === 'cancel');
-        onDone(action === 'cancel' ? '수업을 취소했어요.' : '누락 출강을 반영했어요.');
+        onDone(action === 'cancel' ? '수업을 취소했어요.' : '누락된 수업 기록을 반영했어요.');
       }
     } catch (problem) {
       setError(workError(problem, '요청을 완료하지 못했어요.'));
@@ -45,7 +45,7 @@ function Actions({ row, clock, onDone }) {
     }
   }
 
-  const labels = { confirm: '출강 확정', cancel: '수업 취소', fix: '미등록 수업 보정', delete: '배정 삭제' };
+  const labels = { confirm: '수업 확정', cancel: '수업 취소', fix: '미등록 수업 보정', delete: '배정 삭제' };
   const switchAction = (value) => { setAction(value); setError(''); setNote(''); };
   const requiresNote = action === 'cancel' || action === 'fix';
 
@@ -53,7 +53,7 @@ function Actions({ row, clock, onDone }) {
     <div className="actions">
       {!row.checked_in_at && !row.canceled_at && <Button variant="secondary" to={'/sessions/' + row.id + '/edit'}>배정 수정</Button>}
       {row.checked_in_at && !row.confirmed_at && !row.canceled_at &&
-        <Button onClick={() => switchAction('confirm')}>출강 확정</Button>}
+        <Button onClick={() => switchAction('confirm')}>수업 확정</Button>}
       {!row.confirmed_at && !row.canceled_at &&
         <Button variant="secondary" onClick={() => switchAction('cancel')}>수업 취소</Button>}
       {!row.checked_in_at && !row.canceled_at && clock.value !== null && clock.value >= Date.parse(row.starts_at) &&
@@ -99,7 +99,7 @@ export function SessionDetail() {
               {row.location_note && <><dt>기관 안내</dt><dd>{row.location_note}</dd></>}
               {row.checkin_note && <><dt>변경 사유</dt><dd>{row.checkin_note}</dd></>}
             </dl>
-            {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('출강을 등록했어요.')} />}
+            {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('수업 시작을 기록했어요.')} />}
           </article>
         </div>
         {admin && <Actions row={row} clock={clock} onDone={done} />}

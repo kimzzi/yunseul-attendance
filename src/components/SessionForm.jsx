@@ -60,7 +60,7 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
           {!initial && <Field {...props('repeats')} label="매주 반복 횟수" type="number" min={1} max={16}
             hint="1회는 단일 수업이에요. 4회면 같은 요일과 시간에 4건을 배정해요." required />}
         </div>
-        <h2>출강 등록 시간</h2>
+        <h2>수업 등록 가능 시간</h2>
         <div className="form-grid">
           <Field {...props('before')} label="수업 시작 전 (분)" type="number" min={0} max={120} required />
           <Field {...props('after')} label="수업 시작 후 (분)" type="number" min={0} max={180} required />

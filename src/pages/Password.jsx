@@ -73,7 +73,7 @@ export default function Password() {
 
   return <section className="narrow">
     <PageHeader compact title="비밀번호 변경"
-      description={pendingSetup ? '첫 로그인입니다. 개인 비밀번호를 설정하면 출강 일정을 열 수 있어요.' : undefined} />
+      description={pendingSetup ? '첫 로그인입니다. 개인 비밀번호를 설정하면 수업 일정을 열 수 있어요.' : undefined} />
     <form className="panel" onSubmit={submit} aria-busy={busy}>
       <Flash message={error} error />
       <Flash message={notice} />
