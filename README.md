@@ -1,4 +1,4 @@
-# 윤슬 출강·정산
+# 윤슬교육 출강/정산
 
 윤슬교육개발원의 미션 1-2 프로젝트입니다. 대표가 기관·강사·수업 시각을 배정하면 강사는 본인 일정에서 출강을 등록합니다. 월별 기관 청구액과 강사료는 출강 기록을 기준으로 자동 합산합니다.
 
@@ -100,4 +100,4 @@ props는 부모가 자식 컴포넌트에 전달하는 값과 콜백입니다. �
 3. **Actions → Deploy Yunseul Attendance → Run workflow**에서 `main`을 실행합니다. 이후 `main`에 올리는 커밋마다 같은 구성이 실행됩니다.
 4. 배포가 성공하면 **Settings → Pages**에서 공개 URL을 엽니다. 대표·강사 계정으로 목록, 상세, 배정 추가·수정·삭제, 출강 등록과 월별 정산을 확인합니다.
 
-예상 사이트 주소는 [윤슬 출강·정산](https://kimzzi.github.io/yunseul-attendance/)입니다. GitHub의 **Actions**에서 성공한 배포를 확인한 후 제출합니다.
+예상 사이트 주소는 [윤슬교육 출강/정산](https://kimzzi.github.io/yunseul-attendance/)입니다. GitHub의 **Actions**에서 성공한 배포를 확인한 후 제출합니다.

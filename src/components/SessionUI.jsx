@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { checkIn, formatTime, instructorName, sessionStatus, statuses, workError } from '../lib/work';
+import { checkIn, formatDate, formatTime, instructorName, koreaDate, sessionStatus, statuses, workError } from '../lib/work';
 import Button from './Button';
 import Flash from './Flash';
 
@@ -46,12 +46,17 @@ export function SessionRow({ row, clock, admin, onDone, scheduleSearch }) {
   const status = sessionStatus(row, clock.value);
   const [period, time] = formatTime(row.starts_at).split(/\s+/);
   return <article className={'schedule-slot' + (status === 'available' && !admin ? ' schedule-slot--available' : '')}>
-    <time className="slot-time" dateTime={row.starts_at}><span>{period}</span><strong>{time}</strong></time>
-    <div className="slot-title">
-      <h3><Link to={'/sessions/' + row.id} state={{ scheduleSearch }}>{row.center}</Link></h3>
-      <p>{row.course}{admin && ' · ' + instructorName(row)}</p>
+    <header className="slot-meta">
+      <time className="slot-date" dateTime={koreaDate(row.starts_at)}>{formatDate(row.starts_at)}</time>
+      <SessionBadge status={status} />
+    </header>
+    <div className="slot-main">
+      <time className="slot-time" dateTime={row.starts_at}><span>{period}</span><strong>{time}</strong></time>
+      <div className="slot-title">
+        <h3><Link to={'/sessions/' + row.id} state={{ scheduleSearch }}>{row.center}</Link></h3>
+        <p>{row.course}{admin && ' · ' + instructorName(row)}</p>
+      </div>
     </div>
-    <div className="slot-status"><SessionBadge status={status} /></div>
     {!admin && <CheckInButton row={row} clock={clock} compact onDone={(stamp) => onDone(row.id, stamp)} />}
   </article>;
 }

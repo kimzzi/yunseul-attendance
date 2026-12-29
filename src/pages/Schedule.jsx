@@ -126,7 +126,6 @@ export default function Schedule() {
           {total === 0 ? <StatusPanel title={hasFilters ? '조건에 맞는 일정이 없어요' : '배정된 수업이 없어요'} />
             : visible.filter(([, rows]) => rows.length).map(([date, rows]) => (
               <div className="schedule-day-group" key={date}>
-                {mode === 'month' && <h3 className="schedule-group-heading">{formatDate(date)}</h3>}
                 {rows.map((row) => <SessionRow key={row.id} row={row} clock={clock}
                   admin={admin} onDone={registered} scheduleSearch={search} />)}
               </div>

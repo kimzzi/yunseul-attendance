@@ -62,7 +62,10 @@ export function Layout() {
     <>
       <header className="topbar">
         <div className="shell topbar-inner">
-          <Link className="brand" to="/"><img src={logo} alt="" /><span>윤슬 출강·정산</span></Link>
+          <Link className="brand" to="/">
+            <span className="brand-mark"><img src={logo} alt="" /></span>
+            <span>윤슬교육 출강/정산</span>
+          </Link>
           <div className="public-nav">
             <NavLink to="/guide">사용 안내</NavLink>
             {!inWorkspace && <Button to={session ? '/schedule' : '/login'} variant="secondary">
