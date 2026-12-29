@@ -11,7 +11,7 @@ import StatusPanel from '../components/StatusPanel';
 export function Home() {
   return <div className="home">
     <section className="home-intro">
-      <h1>출강 일정과 정산</h1>
+      <h1>오늘의 출강이 월말의 정산으로</h1>
       <p>수업을 확인하고 출강을 등록하세요.</p>
     </section>
     <nav className="home-links" aria-label="주요 업무">
@@ -24,6 +24,16 @@ export function Home() {
         <span aria-hidden="true">›</span>
       </Link>
     </nav>
+    <section className="home-example" aria-labelledby="home-example-title">
+      <h2 id="home-example-title">출강 일정 예시</h2>
+      <article className="home-example-card">
+        <div className="home-example-meta">
+          <span>토요일 오후 2:30</span><span className="badge badge--available">등록 가능</span>
+        </div>
+        <h3>가 주간보호센터</h3>
+        <p>신체레크리에이션</p>
+      </article>
+    </section>
   </div>;
 }
 

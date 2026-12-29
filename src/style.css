@@ -27,7 +27,7 @@ h2 { font-size: 1.32rem; }
 h3 { font-size: 1.1rem; }
 .shell { width: min(1120px, calc(100% - 32px)); margin-inline: auto; }
 .topbar { background: #fff; border-bottom: 1px solid var(--line); }
-.topbar-inner, .public-nav, .workspace-bar, .account, .actions, .toolbar {
+.topbar-inner, .actions, .toolbar {
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
 }
 .topbar-inner { justify-content: space-between; flex-wrap: nowrap; min-height: 77px; gap: 6px; padding-block: 4px; }
@@ -40,10 +40,20 @@ h3 { font-size: 1.1rem; }
   position: absolute; top: 50%; left: 50%; width: 125%; max-width: none; height: auto;
   transform: translate(-50%, -50%);
 }
-.public-nav { flex: none; flex-wrap: nowrap; justify-content: flex-end; margin-inline-start: auto; gap: 4px; }
-.public-nav .button { padding-inline: 9px; white-space: nowrap; font-size: .9rem; }
-.page-shortcut { order: 1; }
-.page-shortcut .button { color: var(--dark); border-color: #a9c5d1; }
+.header-account {
+  display: grid; grid-template-rows: 25px 33px; justify-items: end; align-items: center; align-content: center;
+  gap: 2px; flex: 0 1 180px; min-width: 64px; margin-inline-start: auto;
+}
+.account-name {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dark); font-size: .86rem; font-weight: 720;
+}
+.header-account .button {
+  grid-row: 2; min-width: 68px; min-height: 33px; padding: 3px 7px; white-space: nowrap; font-size: .82rem;
+  color: var(--dark); border-color: #a9c5d1;
+}
+.guest-nav { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.guest-nav .button { min-height: 34px; padding: 4px 9px; font-size: .83rem; }
 .main { padding-block: 16px 48px; min-height: calc(100svh - 146px); }
 .footer { border-top: 1px solid var(--line); padding-block: 16px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: .875rem; }
 .transition { animation: appear .23s ease-out both; }
@@ -53,7 +63,7 @@ h3 { font-size: 1.1rem; }
   padding: clamp(20px, 4vw, 38px); border-radius: var(--radius);
   background: linear-gradient(138deg, #0b425c, #0b7492); color: white;
 }
-.home-intro h1 { font-size: clamp(1.55rem, 4.3vw, 2.55rem); }
+.home-intro h1 { font-size: clamp(1.48rem, 4.3vw, 2.55rem); text-wrap: balance; }
 .home-intro p { margin-top: 6px; color: #e0f5fb; font-size: .94rem; }
 .home-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
 .home-link {
@@ -64,6 +74,13 @@ h3 { font-size: 1.1rem; }
 .home-link:hover { background: #f5fbfd; border-color: #8abbd0; }
 .home-link small { display: block; color: var(--muted); font-size: .75rem; line-height: 1.4; }
 .home-link > span[aria-hidden] { color: var(--ocean); font-size: 1.22rem; }
+.home-example { margin-top: 18px; max-width: 420px; }
+.home-example h2 { font-size: .96rem; margin-bottom: 7px; color: var(--dark); }
+.home-example-card { padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.home-example-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  color: var(--muted); font-size: .8rem; margin-bottom: 3px; }
+.home-example-card h3 { font-size: .94rem; }
+.home-example-card p { font-size: .8rem; color: var(--muted); margin-top: 2px; }
 .eyebrow { font-size: .875rem; font-weight: 800; margin-block-end: 8px; letter-spacing: -.015em; }
 .guide-grid, .editor-grid, .metrics { display: grid; gap: 14px; margin-top: 18px; }
 .panel, .status-panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(17px, 3.2vw, 28px); }
@@ -78,17 +95,12 @@ h3 { font-size: 1.1rem; }
 .button--secondary:hover, .button--quiet:hover { background: var(--pale); color: var(--dark); }
 .button--quiet { background: transparent; border-color: transparent; }
 .button:disabled { cursor: default; opacity: .55; }
-.workspace-bar { justify-content: space-between; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 18px; }
+.workspace-bar { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 18px; }
 .workspace-bar nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .workspace-bar nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 10px; font-weight: 730; }
 .workspace-bar nav a:hover, .workspace-bar nav a.active { color: var(--dark); background: #e1f1f7; }
-.account { color: var(--muted); gap: 0; font-size: .875rem; }
-.account .button { padding-inline: 8px; }
-.workspace-bar--instructor { flex-wrap: nowrap; gap: 6px; }
-.workspace-bar--instructor nav { flex: none; flex-wrap: nowrap; gap: 2px; white-space: nowrap; }
-.workspace-bar--instructor .account { flex: 1; justify-content: flex-end; min-width: 0; flex-wrap: nowrap; }
-.workspace-bar--instructor .account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-bar--instructor .account .button { flex: none; white-space: nowrap; padding-inline: 5px; }
+.workspace-bar--instructor nav { flex-wrap: nowrap; gap: 2px; white-space: nowrap; }
+.workspace-bar--instructor .password-nav { margin-inline-start: auto; }
 .page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 18px; }
 .page-header p { margin-top: 7px; }
 .narrow { max-width: 510px; margin-inline: auto; }
@@ -281,14 +293,10 @@ thead { color: var(--dark); background: #edf6fa; }
 @media (max-width: 520px) {
   .shell { width: calc(100% - 24px); }
   .brand { font-size: clamp(.87rem, 3.65vw, 1rem); }
-  .public-nav { flex-direction: column; align-items: flex-end; justify-content: flex-start; gap: 0; min-height: 66px; }
-  .page-shortcut { order: 0; }
-  .public-nav .button { min-height: 33px; padding: 3px 7px; font-size: .83rem; }
-  .workspace-bar--instructor .account .button, .workspace-bar--instructor .account-name { font-size: .79rem; }
+  .account-name { font-size: .79rem; }
   .workspace-bar--admin nav {
     width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
   }
-  .workspace-bar--admin .account { margin-left: auto; }
   .workspace-bar nav a { font-size: .88rem; padding-inline: 7px; }
 }
 @media (min-width: 660px) {

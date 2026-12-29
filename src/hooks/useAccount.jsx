@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { getProfile } from '../lib/work';
+import { useResource } from './useResource';
 
 const Auth = createContext(null);
 const Workspace = createContext(null);
@@ -11,7 +13,10 @@ export function AuthProvider({ children }) {
     const { data } = supabase.auth.onAuthStateChange((_event, value) => setSession(value));
     return () => data.subscription.unsubscribe();
   }, []);
-  return <Auth.Provider value={{ session, configured: Boolean(supabase) }}>{children}</Auth.Provider>;
+  const userId = session?.user.id;
+  const requestProfile = useCallback((signal) => userId ? getProfile(userId, signal) : Promise.resolve(null), [userId]);
+  const profileResult = useResource(requestProfile);
+  return <Auth.Provider value={{ session, profileResult, configured: Boolean(supabase) }}>{children}</Auth.Provider>;
 }
 
 export function useAuth() {

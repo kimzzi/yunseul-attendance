@@ -1,10 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth, useWorkspace, WorkspaceProvider } from '../hooks/useAccount';
-import { useResource } from '../hooks/useResource';
 import { useServerClock } from '../hooks/useServerClock';
 import { supabase } from '../lib/supabase';
-import { getProfile } from '../lib/work';
 import Button from './Button';
 import Flash from './Flash';
 import StatusPanel from './StatusPanel';
@@ -26,30 +24,24 @@ function MemberWorkspace({ profile, reloadProfile }) {
     return <Navigate to="/account/password" replace />;
   }
   return <WorkspaceProvider profile={profile} clock={clock} retryClock={retryClock} reloadProfile={reloadProfile}>
-    <SignedInShell profile={profile}><Outlet /></SignedInShell>
+    <Outlet />
   </WorkspaceProvider>;
 }
 
-function ProfileGate({ userId }) {
-  const request = useCallback((signal) => getProfile(userId, signal), [userId]);
-  const result = useResource(request);
-  return <ResourcePanel result={result} item="계정">
-    {(profile) => profile ? <MemberWorkspace key={profile.id} profile={profile} reloadProfile={result.reload} /> : (
-      <SignedInShell><StatusPanel title="대표에게 계정 연결을 요청해 주세요">
-        로그인 계정의 대표·강사 권한이 아직 등록되지 않았어요.
-      </StatusPanel></SignedInShell>
-    )}
-  </ResourcePanel>;
-}
-
 export function AuthGate() {
-  const { session, configured } = useAuth();
+  const { session, configured, profileResult } = useAuth();
   const { pathname, search } = useLocation();
   if (!configured) return <StatusPanel title="Supabase 연결이 필요해요"
     action={<Button to="/guide">연결 안내 보기</Button>}>프로젝트 URL과 공개용 키를 설정해 주세요.</StatusPanel>;
   if (session === undefined) return <StatusPanel kind="loading" title="로그인 상태 확인 중" />;
   if (session === null) return <Navigate to="/login" state={{ returnTo: pathname + search }} replace />;
-  return <ProfileGate key={session.user.id} userId={session.user.id} />;
+  return <ResourcePanel result={profileResult} item="계정">
+    {(profile) => profile
+      ? <MemberWorkspace key={profile.id} profile={profile} reloadProfile={profileResult.reload} />
+      : <StatusPanel title="대표에게 계정 연결을 요청해 주세요">
+          로그인 계정의 대표·강사 권한이 아직 등록되지 않았어요.
+        </StatusPanel>}
+  </ResourcePanel>;
 }
 
 export function AdminGate() {
@@ -59,10 +51,12 @@ export function AdminGate() {
 }
 
 export function Layout() {
-  const { session } = useAuth();
+  const { session, profileResult } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const onGuide = pathname === '/guide';
+  const profile = session ? profileResult.data : null;
+  const identity = profile ? profile.display_name + (profile.role === 'admin' ? ' 대표' : ' 강사')
+    : profileResult.status === 'loading' ? '' : session?.user.email;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -88,19 +82,21 @@ export function Layout() {
           <span className="brand-mark"><img src={logo} alt="" /></span>
           <span>윤슬교육시스템</span>
         </Link>
-        <div className="public-nav">
-          <nav className="page-shortcut" aria-label="페이지 이동">
-            <Button to={onGuide ? '/schedule' : '/guide'} variant="secondary">
-              {onGuide ? '출강 일정' : '사용 안내'}
-            </Button>
-          </nav>
-          {!onGuide && session && <Button onClick={signOut} disabled={busy} variant="quiet">
-            {busy ? '정리 중…' : '로그아웃'}
-          </Button>}
+        <div className="header-account" aria-label="로그인 계정">
+          {identity && <span className="account-name" title={identity}>{identity}</span>}
+          {session ? <Button onClick={signOut} disabled={busy} variant="secondary">
+            {busy ? '로그아웃 중…' : '로그아웃'}
+          </Button> : <Button to="/login" variant="secondary">로그인</Button>}
         </div>
       </div>
     </header>
     <main className="shell main">
+      {profile && !profile.must_change_password ? <WorkspaceNavigation profile={profile} /> : session === null &&
+        <nav className="guest-nav" aria-label="둘러보기">
+          <Button to={pathname === '/guide' ? '/schedule' : '/guide'} variant="secondary">
+            {pathname === '/guide' ? '출강 일정' : '사용 안내'}
+          </Button>
+        </nav>}
       <Flash message={error} error />
       <div className="transition" key={pathname}><Outlet /></div>
     </main>
@@ -108,28 +104,21 @@ export function Layout() {
   </>;
 }
 
-function SignedInShell({ profile, children }) {
-  if (!profile) return children;
+function WorkspaceNavigation({ profile }) {
   const admin = profile.role === 'admin';
-  const role = admin ? '대표' : '강사';
-  const ready = !profile.must_change_password;
   const className = admin ? 'workspace-bar--admin' : 'workspace-bar--instructor';
-  return <>
-    <div className={'workspace-bar ' + className}>
-      {ready && <nav aria-label="업무 메뉴">
-        <NavLink to="/schedule" end>{admin ? '전체 일정' : '내 일정'}</NavLink>
-        {admin && <>
-          <NavLink to="/centers">기관 관리</NavLink>
-          <NavLink to="/instructors">강사 관리</NavLink>
-          <NavLink to="/settlement/centers">기관 정산</NavLink>
-        </>}
-        <NavLink to="/settlement/instructors">{admin ? '강사 정산' : '내 정산'}</NavLink>
-      </nav>}
-      <div className="account">
-        <span className="account-name" title={profile.display_name + ' ' + role}>{profile.display_name} {role}</span>
-        {!admin && ready && <Button to="/account/password" variant="quiet">비밀번호 변경</Button>}
-      </div>
-    </div>
-    {children}
-  </>;
+  return <div className={'workspace-bar ' + className}>
+    <nav aria-label="업무 메뉴">
+      <NavLink to="/schedule" end>{admin ? '전체 일정' : '내 일정'}</NavLink>
+      {admin && <>
+        <NavLink to="/centers">기관 관리</NavLink>
+        <NavLink to="/instructors">강사 관리</NavLink>
+        <NavLink to="/settlement/centers">기관 정산</NavLink>
+      </>}
+      <NavLink to="/settlement/instructors">{admin ? '강사 정산' : '내 정산'}</NavLink>
+      <NavLink to="/guide">사용 안내</NavLink>
+      {!admin && <NavLink className={({ isActive }) => 'password-nav' + (isActive ? ' active' : '')}
+        to="/account/password">비밀번호 변경</NavLink>}
+    </nav>
+  </div>;
 }
