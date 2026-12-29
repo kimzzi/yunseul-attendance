@@ -1,0 +1,2 @@
+[functions.attendance-register-instructor]
+verify_jwt = false

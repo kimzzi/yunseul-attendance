@@ -4,7 +4,7 @@ import Button from './Button';
 import Field from './Field';
 import Flash from './Flash';
 
-export default function SessionForm({ initial, instructors, onSave, cancelTo }) {
+export default function SessionForm({ initial, instructors, centers, onSave, cancelTo }) {
   const [draft, setDraft] = useState(() => createDraft(initial));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -12,7 +12,13 @@ export default function SessionForm({ initial, instructors, onSave, cancelTo }) 
 
   function change(event) {
     const { name, value } = event.target;
-    setDraft((old) => ({ ...old, [name]: value }));
+    setDraft((old) => {
+      if (name !== 'center') return { ...old, [name]: value };
+      const center = centers.find((entry) => entry.name === value);
+      const previous = centers.find((entry) => entry.name === old.center);
+      const useDefault = !old.location || old.location === previous?.location_note;
+      return { ...old, center: value, location: useDefault ? center?.location_note ?? '' : old.location };
+    });
     setErrors((old) => ({ ...old, [name]: undefined }));
   }
 
@@ -37,7 +43,12 @@ export default function SessionForm({ initial, instructors, onSave, cancelTo }) 
       <Flash message={message} error />
       <fieldset disabled={busy}>
         <div className="form-grid">
-          <Field {...props('center')} label="기관명" placeholder="예: 가 주간보호센터" maxLength={100} required />
+          <Field {...props('center')} label="기관" as="select" required>
+            <option value="">기관을 선택하세요</option>
+            {initial?.center && !centers.some((entry) => entry.name === initial.center) &&
+              <option value={initial.center}>{initial.center}</option>}
+            {centers.map(({ id, name }) => <option key={id} value={name}>{name}</option>)}
+          </Field>
           <Field {...props('instructor')} label="담당 강사" as="select" required>
             <option value="">강사를 선택하세요</option>
             {instructors.map(({id,display_name}) => <option key={id} value={id}>{display_name}</option>)}

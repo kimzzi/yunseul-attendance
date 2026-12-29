@@ -145,3 +145,8 @@ thead { color: var(--dark); background: #f0f6ee; }
 @media (prefers-reduced-motion: reduce) {
   .transition, .spinner { animation: none; }
 }
+
+.directory-form { margin-bottom: 16px; max-width: 620px; }
+.directory-form h2 { margin-bottom: 14px; }
+.directory-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.directory-entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 14px 16px; overflow-wrap: anywhere; }

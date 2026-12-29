@@ -25,6 +25,8 @@ GitHub Pages에서 공유한 상세 주소를 직접 열거나 새로고침해�
 | `/guide` | 사용 안내 | 모두 |
 | `/schedule` | 출강 일정 | 대표는 전체, 강사는 본인 |
 | `/sessions/:id` | 수업 상세·출강 등록 | 대표 또는 배정된 강사 |
+| `/centers` | 기관 관리와 등록 | 대표 |
+| `/instructors` | 강사 관리와 로그인 계정 등록 | 대표 |
 | `/sessions/new` | 수업 배정 | 대표 |
 | `/sessions/:id/edit` | 미등록 배정 수정 | 대표 |
 | `/settlement/centers` | 월별 기관 정산 | 대표 |
@@ -55,25 +57,22 @@ npm run dev
 
 ### Supabase 및 계정 설정
 
-1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [스키마](supabase/attendance.sql)를 한 번 적용합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
-2. **Authentication → Users → Add user → Create new user**에서 대표와 강사의 로그인 계정을 만듭니다. 계정 이메일에 접근할 수 있는지 확인하고 각자 다른 비밀번호를 설정합니다.
-3. SQL Editor에서 오른쪽 이메일과 이름을 실제 계정에 맞춰 바꾼 뒤 실행합니다. 추가 강사는 두 번째 INSERT를 반복합니다.
+1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [기본 스키마](supabase/attendance.sql)와 [기관·강사 관리 마이그레이션](supabase/migrations/20261229130132_attendance_directories.sql)을 순서대로 한 번씩 적용합니다. 강사 등록을 사용하려면 [Edge Function](supabase/functions/attendance-register-instructor/index.ts)도 배포합니다. `supabase/config.toml` 설정으로 플랫폼 JWT 검사를 끄고 함수 안에서 사용자 세션과 대표 권한을 검증합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
+2. **Authentication → Users → Add user → Create new user**에서 첫 대표 로그인 계정을 만듭니다. 계정 이메일에 접근할 수 있는지 확인하고 비밀번호를 설정합니다.
+3. SQL Editor에서 대표 이메일과 이름을 실제 계정에 맞춰 바꾼 뒤 실행합니다. 강사 계정은 대표 화면의 강사 관리에서 만듭니다.
 
 ```sql
 insert into public.work_profiles (id, display_name, role)
 select id, '대표 이름', 'admin'
 from auth.users where lower(email) = lower('owner@example.invalid');
 
-insert into public.work_profiles (id, display_name, role)
-select id, '강사 이름', 'instructor'
-from auth.users where lower(email) = lower('teacher@example.invalid');
 ```
 
 Supabase Auth 계정만으로는 업무 데이터에 접근할 수 없습니다. 대표가 연결한 역할과 수업 배정 정보를 바탕으로 데이터베이스에서도 접근 범위를 제한합니다. 과제 평가에서는 가상 기관명과 업무 전용 테스트 계정을 사용하고 로그인 정보는 평가자에게 비공개로 전달합니다.
 
 ## 업무 흐름
 
-1. 대표 로그인 후 **전체 일정 → 수업 배정**에서 강사와 기관을 지정합니다. 매주 반복을 4회로 저장하면 같은 요일과 시간에 네 건이 생성됩니다. 각 회차는 상세에서 수정·삭제할 수 있습니다. 등록 가능 시간의 기본값은 수업 시작 10분 전부터 30분 후까지이며 배정별로 설정합니다.
+1. 대표 로그인 후 **기관 관리 → 기관 등록**에서 기관명과 기본 장소를 저장합니다. **강사 관리 → 강사 등록**에서 강사 이름, 로그인 이메일, 초기 비밀번호를 지정합니다. 강사 계정과 출강 앱의 강사 권한이 함께 생성됩니다. 강사 본인에게 로그인 정보를 직접 전달합니다. **전체 일정 → 수업 배정**에서 등록한 기관과 강사를 선택합니다. 매주 반복을 4회로 저장하면 같은 요일과 시간에 네 건이 생성됩니다. 각 회차는 상세에서 수정·삭제할 수 있습니다. 등록 가능 시간의 기본값은 수업 시작 10분 전부터 30분 후까지이며 배정별로 설정합니다.
 2. 강사는 **내 일정**에서 출강 등록 버튼을 누릅니다. Supabase의 시각으로 한국 기준 날짜와 등록 가능 시간을 확인합니다. 등록 확인에는 누른 날짜와 시간이 표시됩니다. 같은 출강을 다시 요청하면 최초 기록 시각을 반환합니다.
 3. 대표는 **기관 정산**에서 청구 예정액·확정액, **강사 정산**에서 강사료 예정액·확정액을 봅니다. 강사는 본인 정산을 볼 수 있습니다. 금액은 수업일이 속한 월에 집계되고, 기관 단가와 강사 단가는 배정 시 각각 입력합니다. 기관명은 동일한 표기를 사용해야 같은 기관으로 묶입니다.
 4. 출강 등록 건은 즉시 확정 대기로 집계됩니다. 대표가 상세 또는 월별 정산에서 확정하면 두 정산표에 함께 반영됩니다. 누락된 출강은 수업 시작 후 대표가 사유를 입력해 보정할 수 있습니다. 확정 전에는 사유를 남겨 취소할 수 있습니다.

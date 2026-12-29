@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
+import { getCenters } from '../lib/directory';
 import { centerFee, confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
   getSession, instructorName, money, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
 import { CheckInButton, SessionBadge } from '../components/SessionUI';
@@ -114,6 +115,7 @@ export function SessionEditor({ edit = false }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const instructors = useResource(getInstructors);
+  const centers = useResource(getCenters);
   const request = useCallback((signal) => edit ? getSession(id, true, signal) : Promise.resolve(null), [id, edit]);
   const record = useResource(request);
 
@@ -129,15 +131,23 @@ export function SessionEditor({ edit = false }) {
     <PageHeader title={edit ? '수업 배정 수정' : '새 수업 배정'}
       description="한국 시간 기준으로 일정을 지정하세요." />
     <ResourcePanel result={instructors} item="강사">
-      {(people) => !people.length ? <StatusPanel title="등록된 강사가 없어요"
-        action={<Button to="/guide">계정 설정 안내</Button>} /> : (
-        <ResourcePanel result={record} item="배정">
-          {(original) => edit && (!original || original.checked_in_at || original.canceled_at)
-            ? <StatusPanel title="수정할 수 있는 배정이 없어요" action={<Button to="/schedule">일정 확인</Button>} />
-            : <SessionForm key={id ?? 'new'} initial={original} instructors={people}
-              onSave={save} cancelTo={edit ? '/sessions/' + id : '/schedule'} />}
-        </ResourcePanel>
-      )}
+      {(people) => <ResourcePanel result={centers} item="기관">
+        {(places) => <ResourcePanel result={record} item="배정">
+          {(original) => {
+            if (edit && (!original || original.checked_in_at || original.canceled_at)) {
+              return <StatusPanel title="수정할 수 있는 배정이 없어요" action={<Button to="/schedule">일정 확인</Button>} />;
+            }
+            if (!people.length || (!original && !places.length)) {
+              return <StatusPanel title="배정할 기관과 강사를 먼저 등록해 주세요" action={<div className="actions">
+                {!places.length && <Button to="/centers">기관 관리</Button>}
+                {!people.length && <Button to="/instructors">강사 관리</Button>}
+              </div>} />;
+            }
+            return <SessionForm key={id ?? 'new'} initial={original} instructors={people} centers={places}
+              onSave={save} cancelTo={edit ? '/sessions/' + id : '/schedule'} />;
+          }}
+        </ResourcePanel>}
+      </ResourcePanel>}
     </ResourcePanel>
   </>;
 }

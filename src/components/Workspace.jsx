@@ -98,7 +98,11 @@ function SignedInShell({ profile, children }) {
       <div className="workspace-bar">
         {profile && <nav aria-label="업무 메뉴">
           <NavLink to="/schedule" end>{profile.role === 'admin' ? '전체 일정' : '내 일정'}</NavLink>
-          {profile.role === 'admin' && <NavLink to="/settlement/centers">기관 정산</NavLink>}
+          {profile.role === 'admin' && <>
+            <NavLink to="/centers">기관 관리</NavLink>
+            <NavLink to="/instructors">강사 관리</NavLink>
+            <NavLink to="/settlement/centers">기관 정산</NavLink>
+          </>}
           <NavLink to="/settlement/instructors">{profile.role === 'admin' ? '강사 정산' : '내 정산'}</NavLink>
         </nav>}
         <div className="account">

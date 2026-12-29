@@ -45,7 +45,7 @@ export function Login() {
   const [pending, setPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const returnTo = state?.returnTo;
-  const target = typeof returnTo === 'string' && /^\/(schedule|sessions|settlement)(?:\/|$)/.test(returnTo)
+  const target = typeof returnTo === 'string' && /^\/(schedule|sessions|settlement|centers|instructors)(?:\/|$)/.test(returnTo)
     ? returnTo : '/schedule';
 
   if (session) return <Navigate to={target} replace />;
@@ -94,11 +94,12 @@ export function Guide() {
       </section>
       <section className="panel"><h2>대표</h2>
         <ol>
-          <li>기관, 강사, 수업 시각, 등록 가능 시간과 단가를 지정합니다.</li>
+          <li><strong>기관 관리 → 기관 등록</strong>과 <strong>강사 관리 → 강사 등록</strong>에서 배정할 기관과 강사를 추가합니다.</li>
+          <li>전체 일정에서 수업을 배정하고 시각, 출강 등록 시간과 단가를 지정합니다.</li>
           <li>일정에서 누락·취소 건을 처리하고, 등록된 수업을 확인해 확정합니다.</li>
           <li>기관 정산과 강사 정산에서 월별 예정액과 확정액을 확인합니다.</li>
         </ol>
-        <p>첫 연결과 계정 생성 방법은 저장소의 README를 참고하세요.</p>
+
       </section>
     </div>
   </>;
