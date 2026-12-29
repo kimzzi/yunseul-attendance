@@ -54,7 +54,8 @@ export function SessionRow({ row, clock, admin, onDone, scheduleSearch }) {
       <time className="slot-time" dateTime={row.starts_at}><span>{period}</span><strong>{time}</strong></time>
       <div className="slot-title">
         <h3><Link to={'/sessions/' + row.id} state={{ scheduleSearch }}>{row.center}</Link></h3>
-        <p>{row.course}{admin && ' · ' + instructorName(row)}</p>
+        <p>{row.course}</p>
+        {admin && <span className="slot-instructor">{instructorName(row)}</span>}
       </div>
     </div>
     {!admin && <CheckInButton row={row} clock={clock} compact onDone={(stamp) => onDone(row.id, stamp)} />}

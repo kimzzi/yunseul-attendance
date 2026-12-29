@@ -6,6 +6,7 @@ import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
 import { SessionRow } from '../components/SessionUI';
 import ScheduleCalendar from '../components/ScheduleCalendar';
+import ScheduleDateTabs from '../components/ScheduleDateTabs';
 import { ResourcePanel } from '../components/Workspace';
 import Button from '../components/Button';
 import Field from '../components/Field';
@@ -129,11 +130,20 @@ export default function Schedule() {
     (!filters.instructor || row.instructor_id === filters.instructor) &&
     (!filters.status || sessionStatus(row, clock.value) === filters.status))]);
   const total = visible.reduce((count, [, rows]) => count + rows.length, 0);
+  const scheduledDates = visible.filter(([, rows]) => rows.length > 0);
+  const selectedGroup = mode === 'month'
+    ? scheduledDates.find(([date]) => date >= day) ?? scheduledDates.at(-1)
+    : scheduledDates[0];
+  const activeDate = selectedGroup?.[0];
+  const returnParams = new URLSearchParams(params);
+  if (mode === 'month' && activeDate) returnParams.set('date', activeDate);
+  const returnSearch = returnParams.size ? '?' + returnParams.toString() : search;
   const hasFilters = Object.values(filters).some(Boolean);
   const dayLabel = (day === today ? '오늘 · ' : '') + formatDate(day);
   const monthLabel = Number(month.slice(-2)) + '월 일정';
   const scopeLabel = [center, selectedInstructor || instructors.get(instructor)].filter(Boolean).join(' · ');
-  const newAssignment = new URLSearchParams({ date: day });
+  const newAssignment = new URLSearchParams({ date: activeDate ?? day });
+  if (mode === 'month') newAssignment.set('view', 'month');
   if (center) newAssignment.set('center', center);
   if (instructor) newAssignment.set('instructor', instructor);
 
@@ -155,13 +165,19 @@ export default function Schedule() {
             <h2 id="schedule-day">{mode === 'day' ? dayLabel : monthLabel}</h2>
             <p className="schedule-count" aria-live="polite">{total}건</p>
           </div>
-          {total === 0 ? <StatusPanel kind="empty" title={hasFilters ? '조건에 맞는 일정이 없어요' : '배정된 수업이 없어요'} />
-            : visible.filter(([, rows]) => rows.length).map(([date, rows]) => (
-              <div className="schedule-day-group" key={date}>
-                {rows.map((row) => <SessionRow key={row.id} row={row} clock={clock}
-                  admin={admin} onDone={registered} scheduleSearch={search} />)}
+          {!selectedGroup ? <StatusPanel kind="empty"
+            title={hasFilters ? '조건에 맞는 일정이 없어요' : '배정된 수업이 없어요'} />
+            : <>
+              {mode === 'month' && <ScheduleDateTabs dates={scheduledDates} selected={activeDate} onSelect={selectDate} />}
+              <div className="schedule-card-grid" id={mode === 'month' ? 'schedule-tab-panel' : undefined}
+                role={mode === 'month' ? 'tabpanel' : undefined}
+                aria-labelledby={mode === 'month' ? 'schedule-tab-' + activeDate : undefined}
+                tabIndex={mode === 'month' ? 0 : undefined}>
+                {selectedGroup[1].map((row) => <SessionRow key={row.id} row={row} clock={clock}
+                  admin={admin} onDone={registered}
+                  scheduleSearch={returnSearch} />)}
               </div>
-            ))}
+            </>}
         </section>
       </>}
     </ResourcePanel>

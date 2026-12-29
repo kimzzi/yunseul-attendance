@@ -61,34 +61,13 @@ export function AdminGate() {
 export function Layout() {
   const { session } = useAuth();
   const { pathname } = useLocation();
-  const inWorkspace = session && /^\/(schedule|sessions|settlement|centers|instructors|account)(?:\/|$)/.test(pathname);
-  return (
-    <>
-      <header className="topbar">
-        <div className="shell topbar-inner">
-          <Link className="brand" to="/">
-            <span className="brand-mark"><img src={logo} alt="" /></span>
-            <span>윤슬교육 출강/정산</span>
-          </Link>
-          <div className="public-nav">
-            <NavLink to="/guide">사용 안내</NavLink>
-            {!inWorkspace && <Button to={session ? '/schedule' : '/login'} variant="secondary">
-              {session ? '출강 일정' : '로그인'}
-            </Button>}
-          </div>
-        </div>
-      </header>
-      <main className="shell main"><div className="transition" key={pathname}><Outlet /></div></main>
-      <footer className="shell footer"><span>윤슬교육개발원</span><span>미션 1-2 · 출강 확인과 월별 정산</span></footer>
-    </>
-  );
-}
-
-function SignedInShell({ profile, children }) {
   const navigate = useNavigate();
+  const onGuide = pathname === '/guide';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
   async function signOut() {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -101,27 +80,56 @@ function SignedInShell({ profile, children }) {
       setBusy(false);
     }
   }
-  return (
-    <>
-      <div className={'workspace-bar' + (profile?.role === 'admin' ? ' workspace-bar--admin' : '')}>
-        {profile && !profile.must_change_password && <nav aria-label="업무 메뉴">
-          <NavLink to="/schedule" end>{profile.role === 'admin' ? '전체 일정' : '내 일정'}</NavLink>
-          {profile.role === 'admin' && <>
-            <NavLink to="/centers">기관 관리</NavLink>
-            <NavLink to="/instructors">강사 관리</NavLink>
-            <NavLink to="/settlement/centers">기관 정산</NavLink>
-          </>}
-          <NavLink to="/settlement/instructors">{profile.role === 'admin' ? '강사 정산' : '내 정산'}</NavLink>
-        </nav>}
-        <div className="account">
-          {profile && <span>{profile.display_name} · {profile.role === 'admin' ? '대표' : '강사'}</span>}
-          {profile?.role === 'instructor' && !profile.must_change_password &&
-            <Button to="/account/password" variant="quiet">비밀번호 변경</Button>}
-          <Button onClick={signOut} disabled={busy} variant="quiet">{busy ? '정리 중…' : '로그아웃'}</Button>
+
+  return <>
+    <header className="topbar">
+      <div className="shell topbar-inner">
+        <Link className="brand" to="/">
+          <span className="brand-mark"><img src={logo} alt="" /></span>
+          <span>윤슬교육시스템</span>
+        </Link>
+        <div className="public-nav">
+          <nav className="page-shortcut" aria-label="페이지 이동">
+            <Button to={onGuide ? '/schedule' : '/guide'} variant="secondary">
+              {onGuide ? '출강 일정' : '사용 안내'}
+            </Button>
+          </nav>
+          {!onGuide && session && <Button onClick={signOut} disabled={busy} variant="quiet">
+            {busy ? '정리 중…' : '로그아웃'}
+          </Button>}
         </div>
       </div>
+    </header>
+    <main className="shell main">
       <Flash message={error} error />
-      {children}
-    </>
-  );
+      <div className="transition" key={pathname}><Outlet /></div>
+    </main>
+    <footer className="shell footer"><span>윤슬교육개발원</span><span>미션 1-2 · 출강 확인과 월별 정산</span></footer>
+  </>;
+}
+
+function SignedInShell({ profile, children }) {
+  if (!profile) return children;
+  const admin = profile.role === 'admin';
+  const role = admin ? '대표' : '강사';
+  const ready = !profile.must_change_password;
+  const className = admin ? 'workspace-bar--admin' : 'workspace-bar--instructor';
+  return <>
+    <div className={'workspace-bar ' + className}>
+      {ready && <nav aria-label="업무 메뉴">
+        <NavLink to="/schedule" end>{admin ? '전체 일정' : '내 일정'}</NavLink>
+        {admin && <>
+          <NavLink to="/centers">기관 관리</NavLink>
+          <NavLink to="/instructors">강사 관리</NavLink>
+          <NavLink to="/settlement/centers">기관 정산</NavLink>
+        </>}
+        <NavLink to="/settlement/instructors">{admin ? '강사 정산' : '내 정산'}</NavLink>
+      </nav>}
+      <div className="account">
+        <span className="account-name" title={profile.display_name + ' ' + role}>{profile.display_name} {role}</span>
+        {!admin && ready && <Button to="/account/password" variant="quiet">비밀번호 변경</Button>}
+      </div>
+    </div>
+    {children}
+  </>;
 }

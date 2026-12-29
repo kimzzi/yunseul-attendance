@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAccount';
 import Button from '../components/Button';
@@ -9,32 +9,22 @@ import PageHeader from '../components/PageHeader';
 import StatusPanel from '../components/StatusPanel';
 
 export function Home() {
-  const { session } = useAuth();
-  return <>
-    <section className="hero">
-      <div className="hero-copy">
-        <p className="eyebrow">윤슬교육개발원 · 강사 출강 관리</p>
-        <h1>오늘의 출강이<br />월말 정산으로.</h1>
-        <p>강사는 본인에게 배정된 수업에서 출강을 등록하고, 대표는 그 기록을 기관별 청구와 강사별 정산에 활용해요.</p>
-        <div className="actions">
-          <Button variant="light" to={session ? '/schedule' : '/login'}>출강 일정 열기</Button>
-          <Button variant="hero-outline" to="/guide">사용 안내</Button>
-        </div>
-      </div>
-      <div className="sample">
-        <p className="eyebrow">화면 예시</p>
-        <div className="sample-heading"><span>월요일 오전 10:30</span><span className="badge badge--available">등록 가능</span></div>
-        <h2>가 주간보호센터</h2>
-        <p>신체레크리에이션 · A 강사</p>
-        <div className="sample-note">오전 10:20 ~ 11:00 등록 가능</div>
-      </div>
+  return <div className="home">
+    <section className="home-intro">
+      <h1>출강 일정과 정산</h1>
+      <p>수업을 확인하고 출강을 등록하세요.</p>
     </section>
-    <section className="overview" aria-label="업무 흐름">
-      <article><h2>대표가 배정</h2><p>강사, 기관, 수업일과 등록 가능 시간을 지정해요.</p></article>
-      <article><h2>강사가 등록</h2><p>본인 일정에서 시간이 열리면 버튼을 눌러 출강을 기록해요.</p></article>
-      <article><h2>월별로 정산</h2><p>등록된 수업을 기관별·강사별로 모아 금액을 확인해요.</p></article>
-    </section>
-  </>;
+    <nav className="home-links" aria-label="주요 업무">
+      <Link className="home-link" to="/schedule">
+        <span><strong>출강 일정</strong><small>수업 확인·출강 등록</small></span>
+        <span aria-hidden="true">›</span>
+      </Link>
+      <Link className="home-link" to="/settlement/instructors">
+        <span><strong>월별 정산</strong><small>출강 내역·강사료 확인</small></span>
+        <span aria-hidden="true">›</span>
+      </Link>
+    </nav>
+  </div>;
 }
 
 export function Login() {

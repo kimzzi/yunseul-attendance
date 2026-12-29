@@ -150,10 +150,10 @@ export default function Settlement({ mode }) {
   const result = useResource(request);
   const title = centers ? '기관 정산' : admin ? '강사 정산' : '내 정산';
 
-  return <>
+  return <div className="settlement-view">
     <PageHeader compact title={title} description={centers
       ? '수업일 기준으로 월별 기관 청구 예정액과 확정액을 확인하세요.'
-      : '수업일 기준으로 월별 강사료 예정액과 확정액을 확인하세요.'} />
+      : '월별 강사료 예정액·확정액'} />
     <div className="toolbar"><MonthControl value={month} onChange={(value) => { setMonth(value); setMessage(''); }} /></div>
     <Flash message={message} />
     <ResourcePanel result={result} item="정산">
@@ -163,5 +163,5 @@ export default function Settlement({ mode }) {
           result.reload();
         }} />}
     </ResourcePanel>
-  </>;
+  </div>;
 }
