@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { checkIn, formatDate, formatTime, instructorName, sessionStatus, statuses, workError } from '../lib/work';
+import { checkIn, formatTime, instructorName, sessionStatus, statuses, workError } from '../lib/work';
 import Button from './Button';
 import Flash from './Flash';
 
@@ -14,7 +14,7 @@ export function MonthControl({ value, onChange }) {
   </label>;
 }
 
-export function CheckInButton({ row, clock, onDone }) {
+export function CheckInButton({ row, clock, onDone, compact = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const status = sessionStatus(row, clock.value);
@@ -29,30 +29,29 @@ export function CheckInButton({ row, clock, onDone }) {
   }
 
   if (row.checked_in_at) {
-    return <p className="subtext">등록 {formatTime(row.checked_in_at)}</p>;
+    return compact ? null : <p className="subtext">등록 {formatTime(row.checked_in_at)}</p>;
   }
-  if (status === 'canceled') return null;
+  if (status === 'canceled' || (compact && status !== 'available' && !busy && !error)) return null;
 
   return <div className="checkin">
     <Button onClick={register} disabled={busy || status !== 'available'} variant="primary">
       {busy ? '등록 중…' : '출강 등록'}
     </Button>
-    <p className="subtext">{formatTime(row.opens_at)} ~ {formatTime(row.closes_at)} 등록 가능</p>
+    {!compact && <p className="subtext">{formatTime(row.opens_at)} ~ {formatTime(row.closes_at)} 등록 가능</p>}
     <Flash message={error} error />
   </div>;
 }
 
-export function SessionRow({ row, clock, admin, onDone }) {
+export function SessionRow({ row, clock, admin, onDone, scheduleSearch }) {
   const status = sessionStatus(row, clock.value);
-  return <article className="session-row">
-    <div className="session-time"><span>{formatDate(row.starts_at)}</span><strong>{formatTime(row.starts_at)}</strong></div>
-    <div className="session-main">
-      <h3><Link to={'/sessions/' + row.id}>{row.center}</Link></h3>
+  const [period, time] = formatTime(row.starts_at).split(/\s+/);
+  return <article className={'schedule-slot' + (status === 'available' && !admin ? ' schedule-slot--available' : '')}>
+    <time className="slot-time" dateTime={row.starts_at}><span>{period}</span><strong>{time}</strong></time>
+    <div className="slot-title">
+      <h3><Link to={'/sessions/' + row.id} state={{ scheduleSearch }}>{row.center}</Link></h3>
       <p>{row.course}{admin && ' · ' + instructorName(row)}</p>
     </div>
-    <div className="session-end">
-      <SessionBadge status={status} />
-      {!admin && <CheckInButton row={row} clock={clock} onDone={(stamp) => onDone(row.id, stamp)} />}
-    </div>
+    <div className="slot-status"><SessionBadge status={status} /></div>
+    {!admin && <CheckInButton row={row} clock={clock} compact onDone={(stamp) => onDone(row.id, stamp)} />}
   </article>;
 }

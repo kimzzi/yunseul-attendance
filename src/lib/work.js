@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { isDateKey, monthBounds } from './calendar';
 
 const dateParts = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -13,10 +14,9 @@ const inputTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 const currency = new Intl.NumberFormat('ko-KR');
-const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-const sessionFields = 'id,instructor_id,center,course,location_note,starts_at,opens_at,closes_at,instructor_fee,checked_in_at,confirmed_at,canceled_at,checkin_note,instructor:work_profiles!work_sessions_instructor_fkey(display_name)';
+const sessionFields = 'id,instructor_id,center,course,location_note,starts_at,opens_at,closes_at,checked_in_at,confirmed_at,canceled_at,checkin_note,instructor:work_profiles!work_sessions_instructor_fkey(display_name)';
 
 export const koreaDate = (value = Date.now()) => dateParts.format(new Date(value));
 export const currentMonth = () => koreaDate().slice(0, 7);
@@ -25,11 +25,6 @@ export const formatTime = (value) => displayTime.format(new Date(value));
 export const money = (value) => currency.format(value) + '원';
 export const centerFee = (row) => row.billing?.center_fee ?? 0;
 export const instructorName = (row) => row.instructor?.display_name ?? '강사';
-
-function nextMonth(month) {
-  const [year, number] = month.split('-').map(Number);
-  return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
-}
 
 export const sessionStatus = (row, now) => {
   if (row.canceled_at) return 'canceled';
@@ -60,26 +55,38 @@ export async function getInstructors(signal) {
     .eq('role', 'instructor').order('display_name').abortSignal(signal));
 }
 
-function sessionQuery(admin) {
-  return supabase.from('work_sessions').select(sessionFields + (admin ? ',billing:work_billing(center_fee)' : ''));
+function sessionQuery({ rates = false, billing = false } = {}) {
+  const fields = [sessionFields];
+  if (rates) fields.push('instructor_fee');
+  if (billing) fields.push('billing:work_billing(center_fee)');
+  return supabase.from('work_sessions').select(fields.join(','));
 }
 
-export async function getSessions(month, admin, signal) {
+async function listSessions(start, end, signal, options) {
   const all = [];
   const size = 200;
   for (let offset = 0; ; offset += size) {
-    const rows = checked(await sessionQuery(admin)
-      .gte('starts_at', month + '-01T00:00:00+09:00')
-      .lt('starts_at', nextMonth(month) + 'T00:00:00+09:00')
+    const rows = checked(await sessionQuery(options)
+      .gte('starts_at', start + 'T00:00:00+09:00')
+      .lt('starts_at', end + 'T00:00:00+09:00')
       .order('starts_at').order('id').range(offset, offset + size - 1).abortSignal(signal));
     all.push(...rows);
     if (rows.length < size) return all;
   }
 }
 
-export async function getSession(id, admin, signal) {
+export function getSessions(month, admin, signal) {
+  const { start, end } = monthBounds(month);
+  return listSessions(start, end, signal, { rates: true, billing: admin });
+}
+
+export function getSchedule(start, end, signal) {
+  return listSessions(start, end, signal);
+}
+
+export async function getSession(id, signal, options) {
   if (!uuid.test(id)) return null;
-  return checked(await sessionQuery(admin).eq('id', id).abortSignal(signal).maybeSingle());
+  return checked(await sessionQuery(options).eq('id', id).abortSignal(signal).maybeSingle());
 }
 
 export async function serverTime(signal) {
@@ -124,8 +131,7 @@ export function validateDraft(draft) {
   if (!draft.center.trim() || draft.center.trim().length > 100) errors.center = '기관명을 1~100자로 입력해 주세요.';
   if (!draft.course.trim() || draft.course.trim().length > 100) errors.course = '과목명을 1~100자로 입력해 주세요.';
   if (draft.location.trim().length > 300) errors.location = '300자 이내로 입력해 주세요.';
-  if (!isoDay.test(draft.date) || Number.isNaN(Date.parse(draft.date)) ||
-      new Date(draft.date).toISOString().slice(0,10) !== draft.date) errors.date = '수업 날짜를 확인해 주세요.';
+  if (!isDateKey(draft.date)) errors.date = '수업 날짜를 확인해 주세요.';
   if (!clockTime.test(draft.time)) errors.time = '시작 시간을 확인해 주세요.';
   if (!integerIn(draft.repeats, 1, 16)) errors.repeats = '1~16회 사이의 정수를 입력해 주세요.';
   if (!integerIn(draft.before, 0, 120)) errors.before = '0~120분 사이의 정수를 입력해 주세요.';

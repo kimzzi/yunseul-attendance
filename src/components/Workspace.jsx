@@ -57,6 +57,7 @@ export function AdminGate() {
 export function Layout() {
   const { session } = useAuth();
   const { pathname } = useLocation();
+  const inWorkspace = session && /^\/(schedule|sessions|settlement|centers|instructors)(?:\/|$)/.test(pathname);
   return (
     <>
       <header className="topbar">
@@ -64,9 +65,9 @@ export function Layout() {
           <Link className="brand" to="/"><img src={logo} alt="" /><span>윤슬 출강·정산</span></Link>
           <div className="public-nav">
             <NavLink to="/guide">사용 안내</NavLink>
-            <Button to={session ? '/schedule' : '/login'} variant="secondary">
+            {!inWorkspace && <Button to={session ? '/schedule' : '/login'} variant="secondary">
               {session ? '출강 일정' : '로그인'}
-            </Button>
+            </Button>}
           </div>
         </div>
       </header>
@@ -95,7 +96,7 @@ function SignedInShell({ profile, children }) {
   }
   return (
     <>
-      <div className="workspace-bar">
+      <div className={'workspace-bar' + (profile?.role === 'admin' ? ' workspace-bar--admin' : '')}>
         {profile && <nav aria-label="업무 메뉴">
           <NavLink to="/schedule" end>{profile.role === 'admin' ? '전체 일정' : '내 일정'}</NavLink>
           {profile.role === 'admin' && <>

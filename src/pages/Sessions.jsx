@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
 import { getCenters } from '../lib/directory';
-import { centerFee, confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
-  getSession, instructorName, money, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
+import { confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
+  getSession, instructorName, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
 import { CheckInButton, SessionBadge } from '../components/SessionUI';
 import { ResourcePanel } from '../components/Workspace';
 import SessionForm from '../components/SessionForm';
@@ -77,16 +77,17 @@ export function SessionDetail() {
   const { admin, clock } = useWorkspace();
   const { state } = useLocation();
   const [message, setMessage] = useState(state?.notice ?? '');
-  const request = useCallback((signal) => getSession(id, admin, signal), [id, admin]);
+  const schedule = { pathname: '/schedule', search: state?.scheduleSearch ?? '' };
+  const request = useCallback((signal) => getSession(id, signal), [id]);
   const result = useResource(request);
   const done = (notice) => { setMessage(notice); result.reload(); };
   return <>
-    <Link className="back-link" to="/schedule">일정으로</Link>
+    <Link className="back-link" to={schedule}>일정으로</Link>
     <Flash message={message} />
     <ResourcePanel result={result} item="수업">
       {(row) => !row ? <StatusPanel title="열 수 있는 수업이 없어요" action={<Button to="/schedule">일정 확인</Button>} /> : <>
         <PageHeader title={row.center} description={row.course} action={<SessionBadge status={sessionStatus(row, clock.value)} />} />
-        <div className="editor-grid">
+        <div className="session-detail">
           <article className="panel">
             <h2>수업 배정</h2>
             <dl className="details">
@@ -99,11 +100,6 @@ export function SessionDetail() {
             </dl>
             {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('출강을 등록했어요.')} />}
           </article>
-          <aside className="panel draft">
-            <h2>회당 정산</h2>
-            {admin && <p>기관 청구 기준 · <strong>{money(centerFee(row))}</strong></p>}
-            <p>강사 지급 기준 · <strong>{money(row.instructor_fee)}</strong></p>
-          </aside>
         </div>
         {admin && <Actions row={row} clock={clock} onDone={done} />}
       </>}
@@ -116,7 +112,7 @@ export function SessionEditor({ edit = false }) {
   const navigate = useNavigate();
   const instructors = useResource(getInstructors);
   const centers = useResource(getCenters);
-  const request = useCallback((signal) => edit ? getSession(id, true, signal) : Promise.resolve(null), [id, edit]);
+  const request = useCallback((signal) => edit ? getSession(id, signal, { rates: true, billing: true }) : Promise.resolve(null), [id, edit]);
   const record = useResource(request);
 
   async function save(draft) {
