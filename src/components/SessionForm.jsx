@@ -1,25 +1,37 @@
 import { useState } from 'react';
-import { createDraft, validateDraft, workError } from '../lib/work';
+import { createDraft, formatDate, validateDraft, workError } from '../lib/work';
+import { annualContractEnd, isDateKey, weeklyPeriod } from '../lib/calendar';
 import Button from './Button';
 import Field from './Field';
 import Flash from './Flash';
 
 export default function SessionForm({ initial, instructors, centers, defaults, onSave, cancelTo }) {
-  const [draft, setDraft] = useState(() => ({ ...createDraft(initial), ...defaults }));
+  const [draft, setDraft] = useState(() => {
+    const assignment = { ...createDraft(initial), ...defaults };
+    return { ...assignment, endDate: annualContractEnd(assignment.date) };
+  });
+  const [endEdited, setEndEdited] = useState(false);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   function change(event) {
     const { name, value } = event.target;
+    if (name === 'endDate') setEndEdited(true);
     setDraft((old) => {
+      if (name === 'date' && !endEdited && isDateKey(value)) {
+        return { ...old, date: value, endDate: annualContractEnd(value) };
+      }
       if (name !== 'center') return { ...old, [name]: value };
       const center = centers.find((entry) => entry.name === value);
       const previous = centers.find((entry) => entry.name === old.center);
       const useDefault = !old.location || old.location === previous?.location_note;
       return { ...old, center: value, location: useDefault ? center?.location_note ?? '' : old.location };
     });
-    setErrors((old) => ({ ...old, [name]: undefined }));
+    setErrors((old) => ({
+      ...old, [name]: undefined,
+      ...(name === 'date' || name === 'frequency' ? { endDate: undefined } : {}),
+    }));
   }
 
   async function submit(event) {
@@ -37,6 +49,8 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
     finally { setBusy(false); }
   }
 
+  const weekly = !initial && draft.frequency === 'weekly';
+  const period = weekly && weeklyPeriod(draft.date, draft.endDate);
   const props = (name) => ({ name, value: draft[name], error: errors[name], onChange: change });
   return <div className="editor-grid">
     <form className="panel" noValidate onSubmit={submit} aria-busy={busy}>
@@ -55,11 +69,18 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
           </Field>
           <Field {...props('course')} label="과목명" placeholder="예: 신체레크리에이션" maxLength={100} required />
           <Field {...props('location')} label="기관 안내" placeholder="예: 2층 프로그램실" maxLength={300} />
-          <Field {...props('date')} label="첫 수업일" type="date" required />
+          {!initial && <Field {...props('frequency')} label="배정 방식" as="select">
+            <option value="weekly">정기 수업 · 매주</option>
+            <option value="once">1회 수업</option>
+          </Field>}
+          <Field {...props('date')} label={weekly ? '첫 수업일' : '수업일'} type="date" required />
           <Field {...props('time')} label="시작 시간" type="time" required />
-          {!initial && <Field {...props('repeats')} label="매주 반복 횟수" type="number" min={1} max={16}
-            hint="1회는 단일 수업이에요. 4회면 같은 요일과 시간에 4건을 배정해요." required />}
+          {weekly && <Field {...props('endDate')} label="계약 종료일" type="date"
+            min={draft.date || undefined} hint="기본 기간은 1년이에요. 계약 기간에 맞게 종료일을 바꿀 수 있어요." required />}
         </div>
+        {period && <p className="subtext" role="status">
+          매주 {period.weekday}요일 · 총 {period.count}회 · 마지막 수업 {formatDate(period.lastDay)}
+        </p>}
         <h2>수업 등록 가능 시간</h2>
         <div className="form-grid">
           <Field {...props('before')} label="수업 시작 전 (분)" type="number" min={0} max={120} required />

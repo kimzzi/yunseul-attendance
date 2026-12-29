@@ -27,3 +27,17 @@ export function monthBounds(month) {
   first.setUTCMonth(first.getUTCMonth() + 1);
   return { start, end: first.toISOString().slice(0, 10) };
 }
+
+export function annualContractEnd(day) {
+  if (!isDateKey(day)) return '';
+  const date = utcDay(day);
+  date.setUTCFullYear(date.getUTCFullYear() + 1);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export function weeklyPeriod(start, end) {
+  if (!isDateKey(start) || !isDateKey(end) || end < start) return null;
+  const count = Math.floor((utcDay(end) - utcDay(start)) / (7 * 86_400_000)) + 1;
+  return { count, lastDay: shiftDay(start, (count - 1) * 7), weekday: weekLabels[(utcDay(start).getUTCDay() + 6) % 7] };
+}

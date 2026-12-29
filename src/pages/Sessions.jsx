@@ -15,7 +15,7 @@ import Flash from '../components/Flash';
 import PageHeader from '../components/PageHeader';
 import StatusPanel from '../components/StatusPanel';
 
-function Actions({ row, clock, onDone }) {
+function Actions({ row, clock, onDone, scheduleSearch }) {
   const [action, setAction] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,7 @@ function Actions({ row, clock, onDone }) {
 
   return <div className="record-actions">
     <div className="actions">
-      {!row.checked_in_at && !row.canceled_at && <Button variant="secondary" to={'/sessions/' + row.id + '/edit'}>배정 수정</Button>}
+      {!row.checked_in_at && !row.canceled_at && <Link className="button button--secondary" to={'/sessions/' + row.id + '/edit'} state={{ scheduleSearch }}>이번 회차 수정</Link>}
       {row.checked_in_at && !row.confirmed_at && !row.canceled_at &&
         <Button onClick={() => switchAction('confirm')}>수업 확정</Button>}
       {!row.confirmed_at && !row.canceled_at &&
@@ -102,7 +102,7 @@ export function SessionDetail() {
             {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('수업 시작을 기록했어요.')} />}
           </article>
         </div>
-        {admin && <Actions row={row} clock={clock} onDone={done} />}
+        {admin && <Actions row={row} clock={clock} onDone={done} scheduleSearch={schedule.search} />}
       </>}
     </ResourcePanel>
   </>;
@@ -112,7 +112,8 @@ export function SessionEditor({ edit = false }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const scheduleParams = new URLSearchParams(params);
+  const { state: navigation } = useLocation();
+  const scheduleParams = new URLSearchParams(edit ? navigation?.scheduleSearch : params);
   const schedule = '/schedule' + (scheduleParams.size ? '?' + scheduleParams.toString() : '');
   const instructors = useResource(getInstructors);
   const centers = useResource(getCenters);
@@ -121,16 +122,26 @@ export function SessionEditor({ edit = false }) {
 
   async function save(draft) {
     const stored = await saveSessions(draft, edit ? id : null);
-    navigate(edit || Number(draft.repeats) === 1 ? '/sessions/' + stored : schedule, {
-      state: { scheduleSearch: scheduleParams.size ? '?' + scheduleParams.toString() : '',
-        notice: edit ? '배정을 수정했어요.' : draft.repeats + '건의 수업을 배정했어요.' },
-    });
+    if (stored.id) {
+      navigate('/sessions/' + stored.id, {
+        state: { scheduleSearch: scheduleParams.size ? '?' + scheduleParams.toString() : '',
+          notice: edit ? '이번 회차를 수정했어요.' : '수업 1회를 배정했어요.' },
+      });
+      return;
+    }
+
+    scheduleParams.set('date', draft.date);
+    scheduleParams.set('view', 'month');
+    const message = stored.created ? '정기 수업 ' + stored.created + '회를 배정했어요.' : '이 기간의 정기 수업은 이미 등록되어 있어요.';
+    const retained = stored.retained ? ' 기존 일정 ' + stored.retained + '회는 유지했어요.' : '';
+    navigate('/schedule?' + scheduleParams.toString(), { state: { notice: message + retained } });
   }
 
   return <>
-    <Link className="back-link" to={edit ? '/sessions/' + id : schedule}>일정으로</Link>
-    <PageHeader title={edit ? '수업 배정 수정' : '새 수업 배정'}
-      description="한국 시간 기준으로 일정을 지정하세요." />
+    <Link className="back-link" to={edit ? '/sessions/' + id : schedule}
+      state={edit ? { scheduleSearch: navigation?.scheduleSearch } : undefined}>일정으로</Link>
+    <PageHeader title={edit ? '이번 회차 수정' : '새 수업 배정'}
+      description={edit ? '보강 날짜, 시간 또는 대타 강사를 지정할 수 있어요.' : '정기 수업은 첫 수업일과 계약 종료일을 입력해 주세요.'} />
     <ResourcePanel result={instructors} item="강사">
       {(people) => <ResourcePanel result={centers} item="기관">
         {(places) => <ResourcePanel result={record} item="배정">

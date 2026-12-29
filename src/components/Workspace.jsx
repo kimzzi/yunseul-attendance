@@ -55,7 +55,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const profile = session ? profileResult.data : null;
-  const identity = profile ? profile.display_name + (profile.role === 'admin' ? ' 대표' : ' 강사')
+  const identity = profile ? (profile.role === 'admin' ? profile.display_name + ' 대표' : '강사 ' + profile.display_name)
     : profileResult.status === 'loading' ? '' : session?.user.email;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
