@@ -144,7 +144,7 @@ export function SessionEditor({ edit = false }) {
     <Link className="back-link" to={edit ? '/sessions/' + id : schedule}
       state={edit ? { scheduleSearch: navigation?.scheduleSearch } : undefined}>일정으로</Link>
     <PageHeader title={edit ? '이번 회차 수정' : '새 수업 배정'}
-      description={edit ? '보강 날짜, 시간 또는 대타 강사를 지정할 수 있어요.' : '정기 수업은 첫 수업일과 계약 종료일을 입력해 주세요.'} />
+      description={edit ? '보강 날짜, 시간 또는 대타 강사를 지정할 수 있어요.' : '정기 수업은 배정 시작일과 계약 종료일을 입력해 주세요.'} />
     <ResourcePanel result={instructors} item="강사">
       {(people) => <ResourcePanel result={centers} item="기관">
         {(places) => <ResourcePanel result={record} item="배정">

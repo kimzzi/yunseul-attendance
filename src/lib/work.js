@@ -135,11 +135,11 @@ export function createDraft(row) {
     after: String((Date.parse(row.closes_at) - Date.parse(row.starts_at)) / 60_000),
     instructorFee: String(row.instructor_fee), centerFee: String(centerFee(row)),
     paymentRule: row.billing?.payment_rule ?? '', assignmentNote: row.billing?.assignment_note ?? '',
-    includeFifthWeek: 'all',
+    includeFifthWeek: 'all', restByMonth: {},
   } : {
     instructor: '', center: '', course: '', location: '',
     date: koreaDate(), time: '10:30', frequency: 'weekly', before: '10', after: '30',
-    instructorFee: '', ...centerDefaults(),
+    instructorFee: '', restByMonth: {}, ...centerDefaults(),
   };
 }
 
@@ -154,9 +154,11 @@ export function validateDraft(draft) {
   if (!isDateKey(draft.date)) errors.date = '수업 날짜를 확인해 주세요.';
   if (!clockTime.test(draft.time)) errors.time = '시작 시간을 확인해 주세요.';
   if (draft.frequency === 'weekly' && !errors.date) {
-    const period = weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all');
-    if (!period) errors.endDate = '계약 종료일은 첫 수업일과 같거나 이후여야 해요.';
-    else if (!period.count) errors.endDate = '선택한 기간과 5주차 기준에 해당하는 수업일이 없어요.';
+    const period = weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all', draft.restByMonth);
+    if (!period) errors.endDate = '계약 종료일은 배정 시작일과 같거나 이후여야 해요.';
+    else for (const { month, dates } of period.restChoices) {
+      if (!dates.includes(draft.restByMonth[month])) errors['rest-' + month] = '이달에 쉴 날짜를 선택해 주세요.';
+    }
   }
   if (!integerIn(draft.before, 0, 120)) errors.before = '0~120분 사이의 정수를 입력해 주세요.';
   if (!integerIn(draft.after, 0, 180)) errors.after = '0~180분 사이의 정수를 입력해 주세요.';
@@ -184,9 +186,10 @@ export async function saveSessions(draft, id = null) {
     p_payment_rule: draft.paymentRule || null, p_assignment_note: draft.assignmentNote.trim(),
   };
   if (!id && draft.frequency === 'weekly') {
+    const period = weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all', draft.restByMonth);
     return checked(await supabase.rpc('work_save_weekly_assignment', {
       ...assignment, p_start_date: draft.date, p_start_time: draft.time, p_end_date: draft.endDate,
-      p_include_fifth_week: draft.includeFifthWeek === 'all',
+      p_include_fifth_week: draft.includeFifthWeek === 'all', p_rest_dates: period.restDates,
     }));
   }
 
@@ -199,13 +202,18 @@ export async function saveSessions(draft, id = null) {
 
 export function workError(error, fallback) {
   if (error.code === '23505') return '같은 강사에게 같은 시작 시간의 배정이 이미 있어요.';
+  if (error.message === 'WORK_REST_ALREADY_ASSIGNED') {
+    const day = isDateKey(error.details) ? formatDate(error.details) + '에 ' : '';
+    return day + '이미 수업이 있어요. 일정 상세의 ‘이번 회차 수정’에서 수업일을 변경해 주세요.';
+  }
   if (error.message === 'WORK_WEEKLY_CONFLICT') {
     const slot = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(error.details ?? '') ? error.details + '에 ' : '';
     return slot + '이 강사의 다른 수업이 있어 정기 일정을 저장하지 못했어요.';
   }
   const messages = {
+    WORK_BAD_REST_DATES: '수업이 다섯 번 있는 달마다 휴무일을 하나씩 선택해 주세요.',
     WORK_EMPTY_PERIOD: '선택한 기간과 5주차 기준에 해당하는 수업일이 없어요.',
-    WORK_BAD_PERIOD: '첫 수업일과 계약 종료일을 확인해 주세요.',
+    WORK_BAD_PERIOD: '배정 시작일과 계약 종료일을 확인해 주세요.',
     WORK_PASSWORD_CHANGE_REQUIRED: '비밀번호를 변경한 뒤 수업 시작을 기록해 주세요.',
     WORK_WINDOW_CLOSED: '등록 시간이 지났거나 아직 시작되지 않았어요. 일정을 새로 확인해 주세요.',
     WORK_ALREADY_RECORDED: '이미 시작이 기록된 수업이에요. 등록 내역을 확인해 주세요.',

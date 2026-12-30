@@ -21,9 +21,9 @@ export function PaymentFields({ rule, onChange }) {
 }
 
 export function MonthlyFrequencyField(props) {
-  return <Field {...props} label="5주차 수업" as="select"
-    hint="매주 배정 기준이에요. 같은 요일이 한 달에 다섯 번이면 이 설정을 적용해요.">
-    <option value="four">5주인 달도 4회 · 다섯 번째 수업 제외</option>
-    <option value="all">5주인 달은 5회 · 모든 주에 수업</option>
+  return <Field {...props} label="5회가 있는 달의 수업 횟수" as="select"
+    hint="월 4회인 경우 수업을 배정할 때 쉴 날짜를 고를 수 있어요.">
+    <option value="four">5회가 있는 달도 4회 · 휴무일 선택</option>
+    <option value="all">5회가 있는 달은 5회 · 매주 수업</option>
   </Field>;
 }

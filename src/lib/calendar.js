@@ -36,16 +36,28 @@ export function annualContractEnd(day) {
   return date.toISOString().slice(0, 10);
 }
 
-export function weeklyPeriod(start, end, includeFifthWeek = true) {
+export function weeklyPeriod(start, end, includeFifthWeek = true, restByMonth = {}) {
   if (!isDateKey(start) || !isDateKey(end) || end < start) return null;
-  const scheduled = Math.floor((utcDay(end) - utcDay(start)) / (7 * 86_400_000)) + 1;
-  let count = 0;
-  let lastDay = null;
-  for (let index = 0; index < scheduled; index += 1) {
+  const days = [];
+  const byMonth = new Map();
+  const occurrences = Math.floor((utcDay(end) - utcDay(start)) / (7 * 86_400_000)) + 1;
+  for (let index = 0; index < occurrences; index += 1) {
     const day = shiftDay(start, index * 7);
-    if (!includeFifthWeek && Number(day.slice(-2)) > 28) continue;
-    count += 1;
-    lastDay = day;
+    days.push(day);
+    const month = day.slice(0, 7);
+    if (!byMonth.has(month)) byMonth.set(month, []);
+    byMonth.get(month).push(day);
   }
-  return { count, lastDay, weekday: weekLabels[(utcDay(start).getUTCDay() + 6) % 7] };
+  const restChoices = includeFifthWeek ? [] : [...byMonth]
+    .filter(([, dates]) => dates.length === 5)
+    .map(([month, dates]) => ({ month, dates }));
+  const restDates = restChoices.flatMap(({ month, dates }) =>
+    dates.includes(restByMonth[month]) ? [restByMonth[month]] : []);
+  const rest = new Set(restDates);
+  const scheduled = days.filter((day) => !rest.has(day));
+  return {
+    count: scheduled.length, lastDay: scheduled.at(-1),
+    weekday: weekLabels[(utcDay(start).getUTCDay() + 6) % 7],
+    restChoices, restDates,
+  };
 }
