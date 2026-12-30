@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { centerDefaults, maxContractNoteLength } from './centerTerms';
 import { isDateKey, monthBounds, weeklyPeriod } from './calendar';
 
 const dateParts = new Intl.DateTimeFormat('sv-SE', {
@@ -58,7 +59,7 @@ export async function getInstructors(signal) {
 function sessionQuery({ rates = false, billing = false } = {}) {
   const fields = [sessionFields];
   if (rates) fields.push('instructor_fee');
-  if (billing) fields.push('billing:work_billing(center_fee)');
+  if (billing) fields.push('billing:work_billing(center_fee,payment_rule,assignment_note)');
   return supabase.from('work_sessions').select(fields.join(','));
 }
 
@@ -133,10 +134,12 @@ export function createDraft(row) {
     before: String((Date.parse(row.starts_at) - Date.parse(row.opens_at)) / 60_000),
     after: String((Date.parse(row.closes_at) - Date.parse(row.starts_at)) / 60_000),
     instructorFee: String(row.instructor_fee), centerFee: String(centerFee(row)),
+    paymentRule: row.billing?.payment_rule ?? '', assignmentNote: row.billing?.assignment_note ?? '',
+    includeFifthWeek: 'all',
   } : {
     instructor: '', center: '', course: '', location: '',
     date: koreaDate(), time: '10:30', frequency: 'weekly', before: '10', after: '30',
-    instructorFee: '', centerFee: '',
+    instructorFee: '', ...centerDefaults(),
   };
 }
 
@@ -150,8 +153,10 @@ export function validateDraft(draft) {
   if (draft.location.trim().length > 300) errors.location = '300자 이내로 입력해 주세요.';
   if (!isDateKey(draft.date)) errors.date = '수업 날짜를 확인해 주세요.';
   if (!clockTime.test(draft.time)) errors.time = '시작 시간을 확인해 주세요.';
-  if (draft.frequency === 'weekly' && !weeklyPeriod(draft.date, draft.endDate)) {
-    errors.endDate = '계약 종료일은 첫 수업일과 같거나 이후여야 해요.';
+  if (draft.frequency === 'weekly' && !errors.date) {
+    const period = weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all');
+    if (!period) errors.endDate = '계약 종료일은 첫 수업일과 같거나 이후여야 해요.';
+    else if (!period.count) errors.endDate = '선택한 기간과 5주차 기준에 해당하는 수업일이 없어요.';
   }
   if (!integerIn(draft.before, 0, 120)) errors.before = '0~120분 사이의 정수를 입력해 주세요.';
   if (!integerIn(draft.after, 0, 180)) errors.after = '0~180분 사이의 정수를 입력해 주세요.';
@@ -163,6 +168,9 @@ export function validateDraft(draft) {
       errors.after = '등록 가능 시간은 수업일 안에서 1분 이상 지정해 주세요.';
     }
   }
+  if (draft.assignmentNote.trim().length > maxContractNoteLength) {
+    errors.assignmentNote = '특이사항을 1,000자 이내로 입력해 주세요.';
+  }
   if (!integerIn(draft.centerFee, 0, 100_000_000)) errors.centerFee = '기관 청구액을 원 단위 정수로 입력해 주세요.';
   if (!integerIn(draft.instructorFee, 0, 100_000_000)) errors.instructorFee = '강사료를 원 단위 정수로 입력해 주세요.';
   return errors;
@@ -173,16 +181,18 @@ export async function saveSessions(draft, id = null) {
     p_instructor: draft.instructor, p_center: draft.center.trim(), p_course: draft.course.trim(),
     p_location: draft.location.trim(), p_before: Number(draft.before), p_after: Number(draft.after),
     p_instructor_fee: Number(draft.instructorFee), p_center_fee: Number(draft.centerFee),
+    p_payment_rule: draft.paymentRule || null, p_assignment_note: draft.assignmentNote.trim(),
   };
   if (!id && draft.frequency === 'weekly') {
-    return checked(await supabase.rpc('work_save_weekly_contract', {
+    return checked(await supabase.rpc('work_save_weekly_assignment', {
       ...assignment, p_start_date: draft.date, p_start_time: draft.time, p_end_date: draft.endDate,
+      p_include_fifth_week: draft.includeFifthWeek === 'all',
     }));
   }
 
   const startsAt = new Date(draft.date + 'T' + draft.time + ':00+09:00').toISOString();
-  const stored = checked(await supabase.rpc('work_save_sessions', {
-    ...assignment, p_id: id, p_starts: [startsAt],
+  const stored = checked(await supabase.rpc('work_save_assignment', {
+    ...assignment, p_id: id, p_start: startsAt,
   }));
   return { id: stored };
 }
@@ -194,6 +204,7 @@ export function workError(error, fallback) {
     return slot + '이 강사의 다른 수업이 있어 정기 일정을 저장하지 못했어요.';
   }
   const messages = {
+    WORK_EMPTY_PERIOD: '선택한 기간과 5주차 기준에 해당하는 수업일이 없어요.',
     WORK_BAD_PERIOD: '첫 수업일과 계약 종료일을 확인해 주세요.',
     WORK_PASSWORD_CHANGE_REQUIRED: '비밀번호를 변경한 뒤 수업 시작을 기록해 주세요.',
     WORK_WINDOW_CLOSED: '등록 시간이 지났거나 아직 시작되지 않았어요. 일정을 새로 확인해 주세요.',

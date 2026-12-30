@@ -36,8 +36,16 @@ export function annualContractEnd(day) {
   return date.toISOString().slice(0, 10);
 }
 
-export function weeklyPeriod(start, end) {
+export function weeklyPeriod(start, end, includeFifthWeek = true) {
   if (!isDateKey(start) || !isDateKey(end) || end < start) return null;
-  const count = Math.floor((utcDay(end) - utcDay(start)) / (7 * 86_400_000)) + 1;
-  return { count, lastDay: shiftDay(start, (count - 1) * 7), weekday: weekLabels[(utcDay(start).getUTCDay() + 6) % 7] };
+  const scheduled = Math.floor((utcDay(end) - utcDay(start)) / (7 * 86_400_000)) + 1;
+  let count = 0;
+  let lastDay = null;
+  for (let index = 0; index < scheduled; index += 1) {
+    const day = shiftDay(start, index * 7);
+    if (!includeFifthWeek && Number(day.slice(-2)) > 28) continue;
+    count += 1;
+    lastDay = day;
+  }
+  return { count, lastDay, weekday: weekLabels[(utcDay(start).getUTCDay() + 6) % 7] };
 }

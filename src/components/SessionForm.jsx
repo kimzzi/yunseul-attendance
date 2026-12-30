@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { createDraft, formatDate, validateDraft, workError } from '../lib/work';
 import { annualContractEnd, isDateKey, weeklyPeriod } from '../lib/calendar';
+import { centerDefaults, maxContractNoteLength } from '../lib/centerTerms';
+import { MonthlyFrequencyField, PaymentFields } from './CenterTermsFields';
 import Button from './Button';
 import Field from './Field';
 import Flash from './Flash';
@@ -26,11 +28,13 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
       const center = centers.find((entry) => entry.name === value);
       const previous = centers.find((entry) => entry.name === old.center);
       const useDefault = !old.location || old.location === previous?.location_note;
-      return { ...old, center: value, location: useDefault ? center?.location_note ?? '' : old.location };
+      return { ...old, ...centerDefaults(center), center: value,
+        location: useDefault ? center?.location_note ?? '' : old.location };
     });
     setErrors((old) => ({
       ...old, [name]: undefined,
-      ...(name === 'date' || name === 'frequency' ? { endDate: undefined } : {}),
+      ...(['date', 'frequency', 'includeFifthWeek', 'center'].includes(name) ? { endDate: undefined } : {}),
+      ...(name === 'center' ? { centerFee: undefined, assignmentNote: undefined } : {}),
     }));
   }
 
@@ -50,7 +54,8 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
   }
 
   const weekly = !initial && draft.frequency === 'weekly';
-  const period = weekly && weeklyPeriod(draft.date, draft.endDate);
+  const period = weekly && weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all');
+  const selectedCenter = centers.find((entry) => entry.name === draft.center);
   const props = (name) => ({ name, value: draft[name], error: errors[name], onChange: change });
   return <div className="editor-grid">
     <form className="panel" noValidate onSubmit={submit} aria-busy={busy}>
@@ -78,19 +83,29 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
           {weekly && <Field {...props('endDate')} label="계약 종료일" type="date"
             min={draft.date || undefined} hint="기본 기간은 1년이에요. 계약 기간에 맞게 종료일을 바꿀 수 있어요." required />}
         </div>
+        {weekly && <MonthlyFrequencyField {...props('includeFifthWeek')} />}
         {period && <p className="subtext" role="status">
-          매주 {period.weekday}요일 · 총 {period.count}회 · 마지막 수업 {formatDate(period.lastDay)}
+          {period.count
+            ? '매주 ' + period.weekday + '요일 · 총 ' + period.count + '회 · 마지막 수업 ' + formatDate(period.lastDay)
+            : '이 기간에 배정할 수업이 없어요.'}
         </p>}
         <h2>수업 등록 가능 시간</h2>
         <div className="form-grid">
           <Field {...props('before')} label="수업 시작 전 (분)" type="number" min={0} max={120} required />
           <Field {...props('after')} label="수업 시작 후 (분)" type="number" min={0} max={180} required />
         </div>
-        <h2>회당 강사료·기관 청구액</h2>
+        <h2>정산 조건</h2>
+        {selectedCenter && <p className="subtext">
+          {initial ? '이 회차의 정산 조건을 수정할 수 있어요.' : '기관 기본값을 불러왔어요. 이 배정에 필요한 조건만 수정하세요.'}
+        </p>}
         <div className="form-grid">
-          <Field {...props('centerFee')} label="기관 청구액 (원)" type="number" min={0} step={1} required />
-          <Field {...props('instructorFee')} label="강사료 (원)" type="number" min={0} step={1} required />
+          <Field {...props('centerFee')} label="회당 기관 정산금 (원)" type="number" min={0} step={1} required />
+          <Field {...props('instructorFee')} label="회당 강사료 (원)" type="number" min={0} step={1} required />
+          <PaymentFields rule={draft.paymentRule}
+            onChange={(paymentRule) => setDraft((current) => ({ ...current, paymentRule }))} />
         </div>
+        <Field {...props('assignmentNote')} label="요구사항·특이사항" as="textarea"
+          rows={3} maxLength={maxContractNoteLength} hint="이 배정에 저장되는 대표용 메모예요." />
         <div className="actions">
           <Button type="submit">{busy ? '저장 중…' : '배정 저장'}</Button>
           {!busy && <Button to={cancelTo} variant="secondary">돌아가기</Button>}

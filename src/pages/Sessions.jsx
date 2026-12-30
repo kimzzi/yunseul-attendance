@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
 import { getCenters } from '../lib/directory';
+import { centerDefaults, paymentLabel } from '../lib/centerTerms';
 import { isDateKey } from '../lib/calendar';
 import { confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
   getSession, instructorName, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
@@ -79,7 +80,7 @@ export function SessionDetail() {
   const { state } = useLocation();
   const [message, setMessage] = useState(state?.notice ?? '');
   const schedule = { pathname: '/schedule', search: state?.scheduleSearch ?? '' };
-  const request = useCallback((signal) => getSession(id, signal), [id]);
+  const request = useCallback((signal) => getSession(id, signal, { billing: admin }), [id, admin]);
   const result = useResource(request);
   const done = (notice) => { setMessage(notice); result.reload(); };
   return <>
@@ -98,6 +99,8 @@ export function SessionDetail() {
               <dt>등록 기록</dt><dd>{row.checked_in_at ? formatDate(row.checked_in_at) + ' ' + formatTime(row.checked_in_at) : '대기'}</dd>
               {row.location_note && <><dt>기관 안내</dt><dd>{row.location_note}</dd></>}
               {row.checkin_note && <><dt>변경 사유</dt><dd>{row.checkin_note}</dd></>}
+              {admin && row.billing?.payment_rule && <><dt>기관 지급 기준</dt><dd>{paymentLabel(row.billing.payment_rule)}</dd></>}
+              {admin && row.billing?.assignment_note && <><dt>요구사항·특이사항</dt><dd className="assignment-note">{row.billing.assignment_note}</dd></>}
             </dl>
             {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('수업 시작을 기록했어요.')} />}
           </article>
@@ -159,7 +162,7 @@ export function SessionEditor({ edit = false }) {
             const staff = !edit && people.find((person) => person.id === params.get('instructor'));
             const date = !edit && params.get('date');
             const defaults = {
-              ...(center && { center: center.name, location: center.location_note }),
+              ...(center && { ...centerDefaults(center), center: center.name, location: center.location_note }),
               ...(staff && { instructor: staff.id }),
               ...(isDateKey(date) && { date }),
             };

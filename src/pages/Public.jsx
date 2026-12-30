@@ -94,8 +94,8 @@ export function Guide() {
       </section>
       <section className="panel"><h2>대표</h2>
         <ol>
-          <li><strong>기관·강사 관리</strong> · 기관과 강사를 등록하고, 목록에서 이름을 눌러 배정된 과목과 일정을 확인합니다.</li>
-          <li><strong>수업 배정</strong> · 정기 수업은 첫 수업일과 계약 종료일로 등록합니다. 보강이나 대타는 일정 상세에서 <strong>이번 회차 수정</strong>을 선택합니다.</li>
+          <li><strong>기관·강사 관리</strong> · 기관별 정산 조건을 저장하고, 목록에서 기관이나 강사 이름을 눌러 배정 일정을 확인합니다.</li>
+          <li><strong>수업 배정</strong> · 정기 수업은 계약 기간과 기관 기본 조건을 확인해 등록합니다. 보강이나 대타는 일정 상세에서 <strong>이번 회차 수정</strong>을 선택합니다.</li>
           <li><strong>수업·정산 확인</strong> · 수업 기록을 검토하고 월별 기관 청구액과 강사료를 확인합니다.</li>
         </ol>
       </section>

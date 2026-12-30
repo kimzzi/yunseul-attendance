@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { getCenters, getInstructorDirectory, registerCenter, registerInstructor } from '../lib/directory';
+import { getCenters, getInstructorDirectory, saveCenter, registerInstructor } from '../lib/directory';
+import { centerDefaults, maxContractNoteLength, paymentLabel } from '../lib/centerTerms';
+import { money } from '../lib/work';
+import { MonthlyFrequencyField, PaymentFields } from '../components/CenterTermsFields';
 import { useResource } from '../hooks/useResource';
 import { ResourcePanel } from '../components/Workspace';
 import Button from '../components/Button';
@@ -12,20 +15,23 @@ import StatusPanel from '../components/StatusPanel';
 const directoryKinds = {
   centers: {
     name: '기관',
-    description: '수업을 진행하는 기관을 등록하면 수업 배정에서 바로 선택할 수 있어요.',
+    description: '기관별 정산 조건을 저장하면 수업 배정에 자동으로 입력돼요.',
     load: getCenters,
-    save: registerCenter,
+    save: saveCenter,
   },
   instructors: {
     name: '강사',
-    description: '강사의 로그인 계정을 만들고 수업 배정에 연결하세요.',
+    description: '강사 계정을 만든 뒤 강사 이름을 눌러 일정과 수업 배정을 확인하세요.',
     load: getInstructorDirectory,
     save: registerInstructor,
   },
 };
 
-function DirectoryForm({ settings, instructors, onSuccess, onCancel }) {
-  const [draft, setDraft] = useState({ name: '', location_note: '', email: '' });
+function DirectoryForm({ settings, instructors, center, onSuccess, onCancel }) {
+  const [draft, setDraft] = useState(() => ({
+    name: center?.name ?? '', location_note: center?.location_note ?? '', email: '',
+    ...centerDefaults(center),
+  }));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -48,6 +54,13 @@ function DirectoryForm({ settings, instructors, onSuccess, onCancel }) {
     if (instructors && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
       next.email = '이메일 주소를 확인해 주세요.';
     }
+    if (!instructors && draft.centerFee !== '' &&
+        (!/^\d+$/.test(draft.centerFee) || Number(draft.centerFee) > 100_000_000)) {
+      next.centerFee = '기관 정산금을 원 단위 정수로 입력해 주세요.';
+    }
+    if (!instructors && draft.assignmentNote.trim().length > maxContractNoteLength) {
+      next.assignmentNote = '특이사항을 1,000자 이내로 입력해 주세요.';
+    }
     setErrors(next);
     setMessage('');
     const firstInvalid = Object.keys(next)[0];
@@ -60,8 +73,13 @@ function DirectoryForm({ settings, instructors, onSuccess, onCancel }) {
     try {
       const payload = instructors
         ? { name, email }
-        : { name, location_note: draft.location_note.trim() };
-      const temporaryPassword = await settings.save(payload);
+        : {
+          name, location_note: draft.location_note.trim(),
+          center_fee: draft.centerFee === '' ? null : Number(draft.centerFee),
+          include_fifth_week: draft.includeFifthWeek === 'all',
+          payment_rule: draft.paymentRule || null, contract_note: draft.assignmentNote.trim(),
+        };
+      const temporaryPassword = await settings.save(payload, center?.id);
       onSuccess({ name, email, temporaryPassword });
     } catch (problem) {
       setMessage(problem.message);
@@ -74,28 +92,39 @@ function DirectoryForm({ settings, instructors, onSuccess, onCancel }) {
     return { name, value: draft[name], onChange: change, error: errors[name] };
   }
 
-  const title = settings.name + ' 등록';
+  const title = center ? '기관 설정 수정' : settings.name + ' 등록';
   return <form className="panel directory-form" noValidate onSubmit={submit} aria-busy={busy} aria-label={title}>
     <h2>{title}</h2>
     <Flash message={message} error />
     <fieldset disabled={busy}>
       <Field {...field('name')} label={instructors ? '강사 이름' : '기관명'}
-        maxLength={maxName} autoComplete="off" required />
+        maxLength={maxName} autoComplete="off" readOnly={Boolean(center)} required />
       {instructors ? <>
         <Field {...field('email')} label="로그인 이메일" type="email" maxLength={254} autoComplete="off" required />
         <p className="subtext">등록하면 초기 비밀번호가 자동으로 생성돼요.</p>
-      </> : <Field {...field('location_note')} label="기본 장소 안내" maxLength={300}
-        placeholder="예: 2층 프로그램실"
-        hint="이 기관을 선택하면 수업 배정의 장소 안내에 자동으로 입력돼요." />}
+      </> : <>
+        <Field {...field('location_note')} label="기본 장소 안내" maxLength={300}
+          placeholder="예: 2층 프로그램실" />
+        <div className="form-grid">
+          <Field {...field('centerFee')} label="회당 기관 정산금 (원)" type="number" min={0}
+            max={100_000_000} step={1} placeholder="예: 60000" />
+          <MonthlyFrequencyField {...field('includeFifthWeek')} />
+          <PaymentFields rule={draft.paymentRule}
+            onChange={(paymentRule) => setDraft((current) => ({ ...current, paymentRule }))} />
+        </div>
+        <Field {...field('assignmentNote')} label="요구사항·특이사항" as="textarea" rows={3}
+          maxLength={maxContractNoteLength} placeholder="예: 공휴일 보강은 기관과 사전 협의"
+          hint="수업 배정에 자동으로 채워지는 대표용 메모예요." />
+      </>}
       <div className="actions">
-        <Button type="submit">{busy ? '등록 중…' : title + ' 저장'}</Button>
+        <Button type="submit">{busy ? '저장 중…' : center ? '변경사항 저장' : title + ' 저장'}</Button>
         <Button variant="secondary" onClick={onCancel}>닫기</Button>
       </div>
     </fieldset>
   </form>;
 }
 
-function DirectoryList({ entries, instructors, query }) {
+function DirectoryList({ entries, instructors, query, onEdit }) {
   const term = query.trim().toLocaleLowerCase('ko');
   const filtered = entries.filter((item) => [
     item.name, item.display_name, item.contact_email, item.location_note,
@@ -111,11 +140,19 @@ function DirectoryList({ entries, instructors, query }) {
       const note = instructors ? item.contact_email : item.location_note;
       const scope = instructors ? { instructor: item.id, instructorName: name } : { center: name };
       const search = new URLSearchParams({ view: 'month', ...scope }).toString();
-      return <li key={item.id}>
-        <Link className="panel directory-entry" to={'/schedule?' + search}>
-          <div><strong>{name}</strong>{note && <span className="subtext">{note}</span>}</div>
+      const terms = [
+        item.center_fee != null && '회당 ' + money(item.center_fee),
+        paymentLabel(item.payment_rule),
+        item.include_fifth_week === false && '월 최대 4회',
+      ].filter(Boolean).join(' · ');
+      return <li key={item.id} className="panel directory-entry">
+        <Link className="directory-entry-link" to={'/schedule?' + search}>
+          <div><strong>{name}</strong>{note && <span className="subtext">{note}</span>}
+            {!instructors && terms && <div className="subtext">{terms}</div>}</div>
           <span className="directory-arrow" aria-hidden="true">›</span>
         </Link>
+        {!instructors && <Button variant="secondary" aria-label={name + ' 설정 수정'}
+          onClick={() => onEdit(item)}>설정 수정</Button>}
       </li>;
     })}
   </ul>;
@@ -152,27 +189,30 @@ export default function Directory({ kind }) {
   const settings = directoryKinds[kind];
   const instructors = kind === 'instructors';
   const result = useResource(settings.load);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState('');
 
   const [query, setQuery] = useState('');
   const [credential, setCredential] = useState(null);
 
   function complete(entry) {
-    setNotice(entry.name + (instructors ? ' 강사 계정을 등록했어요.' : ' 기관을 등록했어요.'));
+    const action = instructors ? ' 강사 계정을 등록했어요.'
+      : editing?.id ? ' 설정을 수정했어요.' : ' 기관을 등록했어요.';
+    setNotice(entry.name + action);
     if (entry.temporaryPassword) setCredential(entry);
-    setEditing(false);
+    setEditing(null);
     result.reload();
   }
 
   return <>
     <PageHeader title={settings.name + ' 관리'} description={settings.description}
-      action={!editing && !credential && <Button onClick={() => { setNotice(''); setEditing(true); }}>
+      action={!editing && !credential && <Button onClick={() => { setNotice(''); setEditing({}); }}>
         + {settings.name} 등록
       </Button>} />
     <Flash message={notice} />
-    {editing && <DirectoryForm settings={settings} instructors={instructors}
-      onSuccess={complete} onCancel={() => setEditing(false)} />}
+    {editing && <DirectoryForm key={editing.id ?? 'new'} settings={settings} instructors={instructors}
+      center={editing.id ? editing : null}
+      onSuccess={complete} onCancel={() => setEditing(null)} />}
     {credential && <InitialCredential entry={credential} onClose={() => setCredential(null)} />}
     <div className="directory-search">
       <Field name={instructors ? 'instructor-search' : 'center-search'}
@@ -181,7 +221,8 @@ export default function Directory({ kind }) {
         onChange={(event) => setQuery(event.target.value)} />
     </div>
     <ResourcePanel result={result} item={settings.name}>
-      {(entries) => <DirectoryList entries={entries} instructors={instructors} query={query} />}
+      {(entries) => <DirectoryList entries={entries} instructors={instructors} query={query}
+        onEdit={(item) => { setNotice(''); setEditing(item); window.scrollTo({ top: 0 }); }} />}
     </ResourcePanel>
   </>;
 }

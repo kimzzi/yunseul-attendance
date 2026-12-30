@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 
 export async function getCenters(signal) {
   const { data, error } = await supabase.from('work_centers')
-    .select('id,name,location_note').order('name').abortSignal(signal);
+    .select('id,name,location_note,center_fee,include_fifth_week,payment_rule,contract_note').order('name').abortSignal(signal);
   if (error) throw error;
   return data;
 }
@@ -14,8 +14,11 @@ export async function getInstructorDirectory(signal) {
   return data;
 }
 
-export async function registerCenter({ name, location_note }) {
-  const { error } = await supabase.from('work_centers').insert({ name, location_note });
+export async function saveCenter({ name, ...settings }, id) {
+  const centers = supabase.from('work_centers');
+  const { error } = await (id
+    ? centers.update(settings).eq('id', id).select('id').single()
+    : centers.insert({ name, ...settings }));
   if (error?.code === '23505') throw new Error('같은 이름의 기관이 이미 등록되어 있어요.');
   if (error) throw new Error('기관을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
 }
