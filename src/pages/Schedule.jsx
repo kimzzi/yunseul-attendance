@@ -120,7 +120,7 @@ export default function Schedule() {
 
   function registered(id, timestamp) {
     setReceipts((current) => ({ ...current, [id]: timestamp }));
-    setNotice('수업 시작을 기록했어요. 월별 정산에 반영됐습니다.');
+    setNotice('수업 시작을 기록해 월별 정산에 반영했어요. 후기는 나중에 작성해도 돼요.');
   }
 
   const inScope = mode === 'day' ? [[day, groups.get(day) ?? noRows]]

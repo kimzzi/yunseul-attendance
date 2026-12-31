@@ -117,6 +117,7 @@ export function SessionReview({ id, editable }) {
   const result = useResource(request);
   return <section className="panel session-extra" aria-labelledby="session-review">
     <h2 id="session-review">수업 후기</h2>
+    {editable && <p className="subtext">후기는 작성 마감이 없어요. 저녁이나 다음 날에도 이 수업을 열어 작성할 수 있어요.</p>}
     <ResourcePanel result={result} item="후기">
       {(review) => editable ? <ReviewEditor id={id} initial={review} /> : <>
         {review?.note && <p className="assignment-note">{review.note}</p>}

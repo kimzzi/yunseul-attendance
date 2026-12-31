@@ -90,7 +90,7 @@ export function Guide() {
           <li><strong>첫 로그인</strong> · 안내받은 이메일과 초기 비밀번호로 로그인한 뒤 개인 비밀번호를 설정합니다.</li>
           <li><strong>수업 시작</strong> · <strong>내 일정</strong>에서 날짜를 선택합니다. 시작 가능 시간에 <strong>수업 시작</strong>을 누릅니다.</li>
           <li><strong>휴무일 변경</strong> · 월 4회 정기 수업에서 쉴 날짜의 일정 상세를 열어 기존 휴무일과 바꿉니다.</li>
-          <li><strong>수업 후기</strong> · 수업 시작을 기록한 뒤 메모와 사진 한 장을 남길 수 있습니다. 사진은 선택입니다.</li>
+          <li><strong>수업 후기</strong> · 수업 시작을 기록한 뒤, 지난 수업일을 열어 언제든 후기를 작성할 수 있습니다. 사진은 선택입니다.</li>
           <li><strong>정산 확인</strong> · <strong>내 정산</strong>에서 월별 수업 내역과 강사료를 확인합니다.</li>
         </ol>
       </section>

@@ -110,7 +110,7 @@ export function SessionDetail() {
               {admin && row.billing?.payment_rule && <><dt>기관 지급 기준</dt><dd>{paymentLabel(row.billing.payment_rule)}</dd></>}
               {admin && row.billing?.assignment_note && <><dt>요구사항·특이사항</dt><dd className="assignment-note">{row.billing.assignment_note}</dd></>}
             </dl>
-            {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('수업 시작을 기록했어요.')} />}
+            {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('수업 시작을 기록했어요. 후기는 나중에 작성해도 돼요.')} />}
           </article>
         </div>
         {!row.checked_in_at && !row.canceled_at && clock.value !== null && clock.value < Date.parse(row.starts_at)
