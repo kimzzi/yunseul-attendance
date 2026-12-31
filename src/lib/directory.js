@@ -17,10 +17,16 @@ export async function getInstructorDirectory(signal) {
 export async function saveCenter({ name, ...settings }, id) {
   const centers = supabase.from('work_centers');
   const { error } = await (id
-    ? centers.update(settings).eq('id', id).select('id').single()
+    ? centers.update({ name, ...settings }).eq('id', id).select('id').single()
     : centers.insert({ name, ...settings }));
   if (error?.code === '23505') throw new Error('같은 이름의 기관이 이미 등록되어 있어요.');
   if (error) throw new Error('기관을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+}
+
+export async function saveInstructorName({ name }, id) {
+  const { error } = await supabase.from('work_profiles').update({ display_name: name })
+    .eq('id', id).eq('role', 'instructor').select('id').single();
+  if (error) throw new Error('강사 이름을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
 }
 
 export async function registerInstructor({ name, email }) {

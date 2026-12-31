@@ -141,7 +141,7 @@ export default function Schedule() {
   const hasFilters = Object.values(filters).some(Boolean);
   const dayLabel = (day === today ? '오늘 · ' : '') + formatDate(day);
   const monthLabel = Number(month.slice(-2)) + '월 일정';
-  const scopeLabel = [center, selectedInstructor || instructors.get(instructor)].filter(Boolean).join(' · ');
+  const scopeLabel = [center, instructors.get(instructor) || selectedInstructor].filter(Boolean).join(' · ');
   const newAssignment = new URLSearchParams({ date: activeDate ?? day });
   if (mode === 'month') newAssignment.set('view', 'month');
   if (center) newAssignment.set('center', center);

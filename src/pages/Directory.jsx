@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { getCenters, getInstructorDirectory, saveCenter, registerInstructor } from '../lib/directory';
+import { getCenters, getInstructorDirectory, saveCenter, saveInstructorName, registerInstructor } from '../lib/directory';
 import { centerDefaults, maxContractNoteLength, paymentLabel } from '../lib/centerTerms';
 import { money } from '../lib/work';
 import { MonthlyFrequencyField, PaymentFields } from '../components/CenterTermsFields';
@@ -18,20 +18,23 @@ const directoryKinds = {
     description: '기관별 정산 조건을 저장하면 수업 배정에 자동으로 입력돼요.',
     load: getCenters,
     save: saveCenter,
+    update: saveCenter,
   },
   instructors: {
     name: '강사',
     description: '강사 계정을 만든 뒤 강사 이름을 눌러 일정과 수업 배정을 확인하세요.',
     load: getInstructorDirectory,
     save: registerInstructor,
+    update: saveInstructorName,
   },
 };
 
-function DirectoryForm({ settings, instructors, center, onSuccess, onCancel }) {
+function DirectoryForm({ settings, instructors, original, onSuccess, onCancel }) {
   const [draft, setDraft] = useState(() => ({
-    name: center?.name ?? '', location_note: center?.location_note ?? '', email: '',
-    ...centerDefaults(center),
+    name: original?.display_name ?? original?.name ?? '', location_note: original?.location_note ?? '', email: '',
+    ...centerDefaults(original),
   }));
+  const registeringInstructor = instructors && !original;
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -51,7 +54,7 @@ function DirectoryForm({ settings, instructors, center, onSuccess, onCancel }) {
     const email = draft.email.trim();
     const next = {};
     if (!name || name.length > maxName) next.name = '이름을 1~' + maxName + '자로 입력해 주세요.';
-    if (instructors && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    if (registeringInstructor && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
       next.email = '이메일 주소를 확인해 주세요.';
     }
     if (!instructors && draft.centerFee !== '' &&
@@ -79,7 +82,9 @@ function DirectoryForm({ settings, instructors, center, onSuccess, onCancel }) {
           include_fifth_week: draft.includeFifthWeek === 'all',
           payment_rule: draft.paymentRule || null, contract_note: draft.assignmentNote.trim(),
         };
-      const temporaryPassword = await settings.save(payload, center?.id);
+      const temporaryPassword = original
+        ? await settings.update(payload, original.id)
+        : await settings.save(payload);
       onSuccess({ name, email, temporaryPassword });
     } catch (problem) {
       setMessage(problem.message);
@@ -92,17 +97,19 @@ function DirectoryForm({ settings, instructors, center, onSuccess, onCancel }) {
     return { name, value: draft[name], onChange: change, error: errors[name] };
   }
 
-  const title = center ? '기관 설정 수정' : settings.name + ' 등록';
+  const title = original ? (instructors ? '강사 이름 수정' : '기관 설정 수정') : settings.name + ' 등록';
   return <form className="panel directory-form" noValidate onSubmit={submit} aria-busy={busy} aria-label={title}>
     <h2>{title}</h2>
     <Flash message={message} error />
     <fieldset disabled={busy}>
       <Field {...field('name')} label={instructors ? '강사 이름' : '기관명'}
-        maxLength={maxName} autoComplete="off" readOnly={Boolean(center)} required />
-      {instructors ? <>
+        maxLength={maxName} autoComplete="off" required
+        hint={original ? '기존 수업과 정산 내역에도 수정한 이름이 표시돼요.' : undefined} />
+      {registeringInstructor && <>
         <Field {...field('email')} label="로그인 이메일" type="email" maxLength={254} autoComplete="off" required />
         <p className="subtext">등록하면 초기 비밀번호가 자동으로 생성돼요.</p>
-      </> : <>
+      </>}
+      {!instructors && <>
         <Field {...field('location_note')} label="기본 장소 안내" maxLength={300}
           placeholder="예: 2층 프로그램실" />
         <div className="form-grid">
@@ -117,7 +124,7 @@ function DirectoryForm({ settings, instructors, center, onSuccess, onCancel }) {
           hint="수업 배정에 자동으로 채워지는 대표용 메모예요." />
       </>}
       <div className="actions">
-        <Button type="submit">{busy ? '저장 중…' : center ? '변경사항 저장' : title + ' 저장'}</Button>
+        <Button type="submit">{busy ? '저장 중…' : original ? '변경사항 저장' : title + ' 저장'}</Button>
         <Button variant="secondary" onClick={onCancel}>닫기</Button>
       </div>
     </fieldset>
@@ -151,8 +158,8 @@ function DirectoryList({ entries, instructors, query, onEdit }) {
             {!instructors && terms && <div className="subtext">{terms}</div>}</div>
           <span className="directory-arrow" aria-hidden="true">›</span>
         </Link>
-        {!instructors && <Button variant="secondary" aria-label={name + ' 설정 수정'}
-          onClick={() => onEdit(item)}>설정 수정</Button>}
+        <Button variant="secondary" aria-label={name + (instructors ? ' 이름 수정' : ' 설정 수정')}
+          onClick={() => onEdit(item)}>{instructors ? '이름 수정' : '설정 수정'}</Button>
       </li>;
     })}
   </ul>;
@@ -196,10 +203,11 @@ export default function Directory({ kind }) {
   const [credential, setCredential] = useState(null);
 
   function complete(entry) {
-    const action = instructors ? ' 강사 계정을 등록했어요.'
-      : editing?.id ? ' 설정을 수정했어요.' : ' 기관을 등록했어요.';
+    const action = editing?.id ? (instructors ? ' 강사 이름을 수정했어요.' : ' 설정을 수정했어요.')
+      : (instructors ? ' 강사 계정을 등록했어요.' : ' 기관을 등록했어요.');
     setNotice(entry.name + action);
     if (entry.temporaryPassword) setCredential(entry);
+    if (editing?.id) setQuery('');
     setEditing(null);
     result.reload();
   }
@@ -211,7 +219,7 @@ export default function Directory({ kind }) {
       </Button>} />
     <Flash message={notice} />
     {editing && <DirectoryForm key={editing.id ?? 'new'} settings={settings} instructors={instructors}
-      center={editing.id ? editing : null}
+      original={editing.id ? editing : null}
       onSuccess={complete} onCancel={() => setEditing(null)} />}
     {credential && <InitialCredential entry={credential} onClose={() => setCredential(null)} />}
     <div className="directory-search">
