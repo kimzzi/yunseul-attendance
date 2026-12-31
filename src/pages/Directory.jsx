@@ -113,8 +113,8 @@ function DirectoryForm({ settings, instructors, original, onSuccess, onCancel })
         <Field {...field('location_note')} label="기본 장소 안내" maxLength={300}
           placeholder="예: 2층 프로그램실" />
         <div className="form-grid">
-          <Field {...field('centerFee')} label="회당 기관 정산금 (원)" type="number" min={0}
-            max={100_000_000} step={1} placeholder="예: 60000" />
+          <Field {...field('centerFee')} label="회당 기관 정산금 (원)" inputMode="numeric" pattern="[0-9]*"
+            placeholder="예: 60000" />
           <MonthlyFrequencyField {...field('includeFifthWeek')} />
           <PaymentFields rule={draft.paymentRule}
             onChange={(paymentRule) => setDraft((current) => ({ ...current, paymentRule }))} />

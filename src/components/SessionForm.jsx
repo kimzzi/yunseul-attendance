@@ -132,8 +132,8 @@ export default function SessionForm({ initial, future, instructors, centers, def
           {changeFuture ? '수정한 정산 조건은 변경 대상 수업에 적용돼요.' : initial ? '이 회차의 정산 조건을 수정할 수 있어요.' : '기관 기본값을 불러왔어요. 이 배정에 필요한 조건만 수정하세요.'}
         </p>}
         <div className="form-grid">
-          <Field {...props('centerFee')} label="회당 기관 정산금 (원)" type="number" min={0} step={1} required />
-          <Field {...props('instructorFee')} label="회당 강사료 (원)" type="number" min={0} step={1} required />
+          <Field {...props('centerFee')} label="회당 기관 정산금 (원)" inputMode="numeric" pattern="[0-9]*" required />
+          <Field {...props('instructorFee')} label="회당 강사료 (원)" inputMode="numeric" pattern="[0-9]*" required />
           <PaymentFields rule={draft.paymentRule}
             onChange={(paymentRule) => setDraft((current) => ({ ...current, paymentRule }))} />
         </div>
