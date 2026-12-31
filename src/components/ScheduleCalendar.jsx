@@ -1,9 +1,10 @@
-import { shiftDay, weekDays } from '../lib/calendar';
+import { monthBounds, shiftDay, weekDays } from '../lib/calendar';
 import { formatDate } from '../lib/work';
 import Button from './Button';
 import { MonthControl } from './SessionUI';
 
 export default function ScheduleCalendar({ day, today, start, counts, mode, onDay, onMode }) {
+  const month = day.slice(0, 7);
   return <section className="schedule-calendar" aria-label="수업 날짜 선택">
     <div className="calendar-top">
       <div className="view-switch" role="group" aria-label="일정 보기">
@@ -11,12 +12,17 @@ export default function ScheduleCalendar({ day, today, start, counts, mode, onDa
         <button type="button" aria-pressed={mode === 'month'} onClick={() => onMode('month')}>월간</button>
       </div>
       <div className="calendar-controls">
-        <Button variant="quiet" onClick={() => { onDay(today, 'day'); }}>오늘</Button>
-        {mode === 'day' ? <input type="date" aria-label="날짜 선택" value={day}
-          onChange={(event) => onDay(event.target.value)} />
-          : <MonthControl value={day.slice(0, 7)} onChange={(month) => {
-            onDay(month === today.slice(0, 7) ? today : month + '-01');
-          }} />}
+        {mode === 'day' ? <>
+          <Button variant="quiet" onClick={() => onDay(today)}>오늘</Button>
+          <input type="date" aria-label="날짜 선택" value={day}
+            onChange={(event) => onDay(event.target.value)} />
+        </> : <>
+          <Button variant="quiet" onClick={() => onDay(today)}>이번 달</Button>
+          <Button variant="secondary" onClick={() => onDay(monthBounds(month).end)}>다음 달</Button>
+          <MonthControl value={month} onChange={(selectedMonth) => {
+            onDay(selectedMonth === today.slice(0, 7) ? today : selectedMonth + '-01');
+          }} />
+        </>}
       </div>
     </div>
     {mode === 'day' && <div className="week-picker" role="group" aria-label="요일별 일정">
