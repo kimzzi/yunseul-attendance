@@ -135,6 +135,13 @@ export function Guide() {
           </GuideEntry>
         </dl>
       </section>
+      <details className="panel guide-install">
+        <summary>휴대폰 홈 화면에 추가</summary>
+        <p><strong>아이폰</strong>은 Safari에서 <Link to="/schedule">수업 일정</Link>을 열고
+          <strong> 공유 → 홈 화면에 추가 → 추가</strong>를 누르세요. <strong>웹 앱으로 열기</strong>가 있으면 켜세요.</p>
+        <p><strong>안드로이드</strong>는 Chrome에서 <Link to="/schedule">수업 일정</Link>을 열고
+          <strong> ⋮ → 홈 화면에 추가 → 설치</strong>를 누르세요. 메뉴에 따라 <strong>설치 및 바로가기 만들기</strong>로 표시돼요.</p>
+      </details>
     </div>
   </div>;
 }

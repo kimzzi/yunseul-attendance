@@ -123,6 +123,9 @@ textarea { font: inherit; resize: vertical; }
 .guide-grid { margin-top: 0; }
 .guide-grid .panel { padding: clamp(15px, 2.4vw, 22px); }
 .guide-common { grid-column: 1 / -1; background: #eaf5f9; }
+.guide-install { grid-column: 1 / -1; }
+.guide-install summary { cursor: pointer; font-weight: 760; color: var(--dark); }
+.guide-install p { font-size: .91rem; line-height: 1.55; }
 .guide-grid h2 { font-size: 1.06rem; color: var(--dark); }
 .guide-common p, .guide-entry dd { font-size: .91rem; line-height: 1.55; }
 .guide-entries { display: grid; margin: 8px 0 0; }

@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "윤슬교육시스템",
+  "short_name": "윤슬교육",
+  "lang": "ko",
+  "start_url": "./#/schedule",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f8fb",
+  "theme_color": "#086b88",
+  "icons": [
+    { "src": "./icons/yunseul-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/yunseul-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
