@@ -5,7 +5,7 @@ import { useWorkspace } from '../hooks/useAccount';
 import { getCenters } from '../lib/directory';
 import { centerDefaults, paymentLabel } from '../lib/centerTerms';
 import { isDateKey } from '../lib/calendar';
-import { confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
+import { confirmSessions, deleteSession, formatDate, formatTime, getFutureAssignment, getInstructors,
   getSession, instructorName, koreaDate, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
 import { RestDayChange, SessionReview } from '../components/InstructorTools';
 import { CheckInButton, SessionBadge } from '../components/SessionUI';
@@ -53,7 +53,7 @@ function Actions({ row, clock, onDone, scheduleSearch }) {
 
   return <div className="record-actions">
     <div className="actions">
-      {!row.checked_in_at && !row.canceled_at && <Link className="button button--secondary" to={'/sessions/' + row.id + '/edit'} state={{ scheduleSearch }}>이번 회차 수정</Link>}
+      {!row.checked_in_at && !row.canceled_at && <Link className="button button--secondary" to={'/sessions/' + row.id + '/edit'} state={{ scheduleSearch }}>수업 수정</Link>}
       {row.checked_in_at && !row.confirmed_at && !row.canceled_at &&
         <Button onClick={() => switchAction('confirm')}>수업 확정</Button>}
       {!row.confirmed_at && !row.canceled_at &&
@@ -132,15 +132,30 @@ export function SessionEditor({ edit = false }) {
   const schedule = '/schedule' + (scheduleParams.size ? '?' + scheduleParams.toString() : '');
   const instructors = useResource(getInstructors);
   const centers = useResource(getCenters);
-  const request = useCallback((signal) => edit ? getSession(id, signal, { rates: true, billing: true }) : Promise.resolve(null), [id, edit]);
+  const request = useCallback(async (signal) => edit ? Promise.all([
+    getSession(id, signal, { rates: true, billing: true }), getFutureAssignment(id, signal),
+  ]) : [null, null], [id, edit]);
   const record = useResource(request);
 
   async function save(draft) {
     const stored = await saveSessions(draft, edit ? id : null);
     if (stored.id) {
+      const bulk = draft.editScope === 'future';
+      if (bulk) {
+        scheduleParams.set('date', stored.date);
+        if (scheduleParams.has('center')) scheduleParams.set('center', draft.center);
+        if (scheduleParams.has('instructor')) scheduleParams.set('instructor', draft.instructor);
+        scheduleParams.delete('instructorName');
+      }
+      const changes = bulk && [
+        stored.changed > 0 && stored.changed + '회 수정',
+        stored.added > 0 && stored.added + '회 추가',
+        stored.canceled > 0 && stored.canceled + '회 취소',
+      ].filter(Boolean).join(' · ');
       navigate('/sessions/' + stored.id, {
         state: { scheduleSearch: scheduleParams.size ? '?' + scheduleParams.toString() : '',
-          notice: edit ? '이번 회차를 수정했어요.' : '수업 1회를 배정했어요.' },
+          notice: bulk ? '이후 일정을 변경했어요. ' + changes
+            : edit ? '이번 회차를 수정했어요.' : '수업 1회를 배정했어요.' },
       });
       return;
     }
@@ -155,12 +170,12 @@ export function SessionEditor({ edit = false }) {
   return <>
     <Link className="back-link" to={edit ? '/sessions/' + id : schedule}
       state={edit ? { scheduleSearch: navigation?.scheduleSearch } : undefined}>일정으로</Link>
-    <PageHeader title={edit ? '이번 회차 수정' : '새 수업 배정'}
+    <PageHeader title={edit ? '수업 수정' : '새 수업 배정'}
       description={edit ? '보강 날짜, 시간 또는 대타 강사를 지정할 수 있어요.' : '정기 수업은 배정 시작일과 계약 종료일을 입력해 주세요.'} />
     <ResourcePanel result={instructors} item="강사">
       {(people) => <ResourcePanel result={centers} item="기관">
         {(places) => <ResourcePanel result={record} item="배정">
-          {(original) => {
+          {([original, future]) => {
             if (edit && (!original || original.checked_in_at || original.canceled_at)) {
               return <StatusPanel title="수정할 수 있는 배정이 없어요" action={<Button to="/schedule">일정 확인</Button>} />;
             }
@@ -178,7 +193,7 @@ export function SessionEditor({ edit = false }) {
               ...(staff && { instructor: staff.id }),
               ...(isDateKey(date) && { date }),
             };
-            return <SessionForm key={id ?? 'new'} initial={original} instructors={people} centers={places}
+            return <SessionForm key={id ?? 'new'} initial={original} future={future} instructors={people} centers={places}
               defaults={defaults} onSave={save} cancelTo={edit ? '/sessions/' + id : schedule} />;
           }}
         </ResourcePanel>}

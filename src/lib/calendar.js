@@ -36,7 +36,7 @@ export function annualContractEnd(day) {
   return date.toISOString().slice(0, 10);
 }
 
-export function weeklyPeriod(start, end, includeFifthWeek = true, restByMonth = {}) {
+export function weeklyPeriod(start, end, includeFifthWeek = true, restByMonth = {}, priorByMonth = {}) {
   if (!isDateKey(start) || !isDateKey(end) || end < start) return null;
   const days = [];
   const byMonth = new Map();
@@ -49,10 +49,13 @@ export function weeklyPeriod(start, end, includeFifthWeek = true, restByMonth = 
     byMonth.get(month).push(day);
   }
   const restChoices = includeFifthWeek ? [] : [...byMonth]
-    .filter(([, dates]) => dates.length === 5)
-    .map(([month, dates]) => ({ month, dates }));
-  const restDates = restChoices.map(({ month, dates }) =>
-    dates.includes(restByMonth[month]) ? restByMonth[month] : dates.at(-1));
+    .map(([month, dates]) => {
+      const count = Math.min(dates.length, Math.max(0, dates.length + (priorByMonth[month] ?? 0) - 4));
+      const preferred = [restByMonth[month] ?? []].flat().filter((day) => dates.includes(day));
+      const selected = [...new Set([...preferred, ...dates.toReversed()])].slice(0, count);
+      return { month, dates, selected };
+    }).filter(({ selected }) => selected.length);
+  const restDates = restChoices.flatMap(({ selected }) => selected);
   const rest = new Set(restDates);
   const scheduled = days.filter((day) => !rest.has(day));
   return {

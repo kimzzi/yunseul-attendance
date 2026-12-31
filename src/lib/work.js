@@ -152,6 +152,15 @@ export function validateDraft(draft) {
   if (!draft.course.trim() || draft.course.trim().length > 100) errors.course = '과목명을 1~100자로 입력해 주세요.';
   if (draft.location.trim().length > 300) errors.location = '300자 이내로 입력해 주세요.';
   if (!isDateKey(draft.date)) errors.date = '수업 날짜를 확인해 주세요.';
+  if (draft.editScope === 'future' && isDateKey(draft.date)) {
+    const { priorDay, endDate } = draft.future;
+    if ((priorDay && draft.date <= priorDay) || draft.date > endDate) {
+      errors.date = '직전 회차 다음 날부터 계약 종료일까지 변경 시작일을 선택해 주세요.';
+    }
+    const period = weeklyPeriod(draft.date, draft.future.endDate, draft.future.includeFifthWeek,
+      draft.restByMonth, draft.future.priorByMonth);
+    if (period?.count === 0) errors.date = '변경 기간에 수업 날짜를 한 번 이상 남겨 주세요.';
+  }
   if (!clockTime.test(draft.time)) errors.time = '시작 시간을 확인해 주세요.';
   if (draft.frequency === 'weekly' && !errors.date) {
     const period = weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all', draft.restByMonth);
@@ -175,6 +184,11 @@ export function validateDraft(draft) {
   return errors;
 }
 
+export async function getFutureAssignment(id, signal) {
+  if (!uuid.test(id)) return null;
+  return checked(await supabase.rpc('work_future_assignment_info', { p_id: id }).abortSignal(signal));
+}
+
 export async function saveSessions(draft, id = null) {
   const assignment = {
     p_instructor: draft.instructor, p_center: draft.center.trim(), p_course: draft.course.trim(),
@@ -190,6 +204,14 @@ export async function saveSessions(draft, id = null) {
     }));
   }
 
+  if (id && draft.editScope === 'future') {
+    const { future } = draft;
+    const period = weeklyPeriod(draft.date, future.endDate, future.includeFifthWeek, draft.restByMonth, future.priorByMonth);
+    return checked(await supabase.rpc('work_save_future_assignment', {
+      ...assignment, p_id: id, p_expected_start: draft.originalStart,
+      p_start_date: draft.date, p_start_time: draft.time, p_rest_dates: period.restDates,
+    }));
+  }
   const startsAt = new Date(draft.date + 'T' + draft.time + ':00+09:00').toISOString();
   const stored = checked(await supabase.rpc('work_save_assignment', {
     ...assignment, p_id: id, p_start: startsAt,
@@ -201,13 +223,15 @@ export function workError(error, fallback) {
   if (error.code === '23505') return '같은 강사에게 같은 시작 시간의 배정이 이미 있어요.';
   if (error.message === 'WORK_REST_ALREADY_ASSIGNED') {
     const day = isDateKey(error.details) ? formatDate(error.details) + '에 ' : '';
-    return day + '이미 수업이 있어요. 일정 상세의 ‘이번 회차 수정’에서 수업일을 변경해 주세요.';
+    return day + '이미 수업이 있어요. 일정 상세에서 ‘수업 수정’을 열고 이번 회차만 변경해 주세요.';
   }
   if (error.message === 'WORK_WEEKLY_CONFLICT') {
     const slot = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(error.details ?? '') ? error.details + '에 ' : '';
     return slot + '이 강사의 다른 수업이 있어 정기 일정을 저장하지 못했어요.';
   }
   const messages = {
+    WORK_FUTURE_UNAVAILABLE: '이 정기 일정이 변경됐거나 시작 시간이 지났어요. 최신 일정을 확인해 주세요.',
+    WORK_BAD_FUTURE_START: '직전 회차 이후, 계약 종료일까지의 예정 날짜를 선택해 주세요.',
     WORK_REST_UNAVAILABLE: '휴무일을 바꿀 수 없는 일정이에요. 최신 일정을 확인해 주세요.',
     WORK_REVIEW_NOT_ALLOWED: '수업 시작을 기록한 담당 강사만 후기를 저장할 수 있어요.',
     WORK_BAD_REST_DATES: '수업이 다섯 번 있는 달마다 휴무일을 하나씩 선택해 주세요.',

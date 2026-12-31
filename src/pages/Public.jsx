@@ -97,7 +97,7 @@ export function Guide() {
       <section className="panel"><h2>대표</h2>
         <ol>
           <li><strong>기관·강사 관리</strong> · 기관 이름은 설정 수정에서, 강사 이름은 이름 수정에서 고칠 수 있습니다. 기관명이나 강사 이름을 누르면 배정 일정을 볼 수 있습니다.</li>
-          <li><strong>수업 배정</strong> · 정기 수업은 계약 기간과 기관 기본 조건을 확인해 등록합니다. 보강이나 대타는 일정 상세에서 <strong>이번 회차 수정</strong>을 선택합니다.</li>
+          <li><strong>수업 배정</strong> · 정기 수업은 계약 기간과 기관 기본 조건을 확인해 등록합니다. 일정 상세의 <strong>수업 수정</strong>에서 이번 회차만 바꾸거나 이후 정기 일정을 함께 바꿀 수 있습니다.</li>
           <li><strong>수업·정산 확인</strong> · 수업 기록을 검토하고 월별 기관 청구액과 강사료를 확인합니다.</li>
         </ol>
       </section>
