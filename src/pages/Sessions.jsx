@@ -5,7 +5,7 @@ import { useWorkspace } from '../hooks/useAccount';
 import { getCenters } from '../lib/directory';
 import { centerDefaults, paymentLabel } from '../lib/centerTerms';
 import { isDateKey } from '../lib/calendar';
-import { confirmSessions, deleteSession, formatDate, formatTime, getFutureAssignment, getInstructors,
+import { confirmSessions, deleteSession, formatDate, formatTime, getFutureAssignment, getFutureDeletion, getInstructors,
   getSession, instructorName, koreaDate, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
 import { RestDayChange, SessionReview } from '../components/InstructorTools';
 import { CheckInButton, SessionBadge } from '../components/SessionUI';
@@ -20,19 +20,28 @@ import StatusPanel from '../components/StatusPanel';
 function Actions({ row, clock, onDone, scheduleSearch }) {
   const [action, setAction] = useState('');
   const [note, setNote] = useState('');
+  const [deleteScope, setDeleteScope] = useState('single');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const findDeleteScope = useCallback((signal) => action === 'delete' && !row.canceled_at
+    ? getFutureDeletion(row.id, signal) : Promise.resolve(null), [action, row.id, row.canceled_at]);
+  const deletePreview = useResource(findDeleteScope);
+  const remaining = deletePreview.data;
+  const bulkDelete = action === 'delete' && deleteScope === 'future';
 
   async function run(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (bulkDelete && !remaining?.count)) return;
     setBusy(true);
     setError('');
     try {
       if (action === 'delete') {
-        await deleteSession(row.id);
-        navigate('/schedule', { replace: true, state: { notice: '미등록 배정을 삭제했어요.' } });
+        const deleted = await deleteSession(row, bulkDelete ? remaining : null);
+        const filters = new URLSearchParams(scheduleSearch);
+        filters.set('date', koreaDate(row.starts_at));
+        navigate({ pathname: '/schedule', search: '?' + filters.toString() }, { replace: true,
+          state: { notice: '미등록 수업 배정 ' + deleted + '건을 삭제했어요.' } });
       } else if (action === 'confirm') {
         await confirmSessions([row.id]);
         onDone('수업을 확정했어요.');
@@ -42,13 +51,26 @@ function Actions({ row, clock, onDone, scheduleSearch }) {
       }
     } catch (problem) {
       setError(workError(problem, '요청을 완료하지 못했어요.'));
+      if (bulkDelete && problem.message === 'WORK_FUTURE_DELETE_CHANGED') {
+        setDeleteScope('single');
+        deletePreview.reload();
+      }
     } finally {
       setBusy(false);
     }
   }
 
   const labels = { confirm: '수업 확정', cancel: '수업 취소', fix: '미등록 수업 보정', delete: '배정 삭제' };
-  const switchAction = (value) => { setAction(value); setError(''); setNote(''); };
+  const switchAction = (value) => {
+    if (busy) return;
+    setAction(value);
+    setError('');
+    setNote('');
+    setDeleteScope('single');
+  };
+  const submitLabel = action === 'delete'
+    ? bulkDelete ? '이후 배정 ' + (remaining?.count ?? '') + '건 삭제' : '이번 회차 삭제'
+    : '이대로 처리';
   const requiresNote = action === 'cancel' || action === 'fix';
 
   return <div className="record-actions">
@@ -65,10 +87,26 @@ function Actions({ row, clock, onDone, scheduleSearch }) {
     {action && <form className="panel confirmation" onSubmit={run}>
       <h2>{labels[action]}</h2>
       <Flash message={error} error />
+      {action === 'delete' && <>
+        {remaining?.count > 0 && <Field name="delete-scope" label="삭제 범위" as="select" value={deleteScope} disabled={busy}
+          onChange={(event) => { setDeleteScope(event.target.value); setError(''); }}>
+          <option value="single">이번 회차만</option>
+          <option value="future">이번 회차부터 이후 일정</option>
+        </Field>}
+        {deletePreview.status === 'loading' && <p className="subtext" role="status">이후 일정을 확인하고 있어요.</p>}
+        {deletePreview.status === 'error' && <Button variant="quiet" disabled={busy} onClick={deletePreview.reload}>
+          이후 일정 다시 확인
+        </Button>}
+        {bulkDelete && remaining ? <p>
+          {koreaDate(row.starts_at)}부터 {remaining.endDate}까지의 미등록 정기 수업 {remaining.count}건을 삭제할까요?
+        </p> : <p>{formatDate(row.starts_at)} {formatTime(row.starts_at)}의 미등록 수업 배정 1건을 삭제할까요?</p>}
+      </>}
       {requiresNote && <Field name="exception-note" label="변경 사유" value={note} minLength={2} maxLength={160}
         onChange={(e) => setNote(e.target.value)} required />}
       <div className="actions">
-        <Button type="submit" disabled={busy}>{busy ? '처리 중…' : '이대로 처리'}</Button>
+        <Button type="submit" disabled={busy || (bulkDelete && !remaining?.count)}>
+          {busy ? '처리 중…' : submitLabel}
+        </Button>
         <Button disabled={busy} onClick={() => switchAction('')} variant="secondary">닫기</Button>
       </div>
     </form>}

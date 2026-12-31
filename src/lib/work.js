@@ -123,8 +123,20 @@ export async function saveException(id, note, cancel) {
   return checked(await supabase.rpc('work_exception', { p_id: id, p_note: note, p_cancel: cancel }));
 }
 
-export async function deleteSession(id) {
-  return checked(await supabase.from('work_sessions').delete().eq('id', id).select('id').single());
+export async function getFutureDeletion(id, signal) {
+  if (!uuid.test(id)) return null;
+  return checked(await supabase.rpc('work_future_delete_info', { p_id: id }).abortSignal(signal));
+}
+
+export async function deleteSession(row, scope) {
+  if (scope) return checked(await supabase.rpc('work_delete_future_assignments', {
+    p_id: row.id, p_expected_start: row.starts_at, p_expected_end: scope.endDate, p_expected_count: scope.count,
+  }));
+
+  const result = await supabase.from('work_sessions').delete()
+    .eq('id', row.id).eq('starts_at', row.starts_at).is('checked_in_at', null).select('id').maybeSingle();
+  if (!checked(result)) throw new Error('WORK_FUTURE_DELETE_CHANGED');
+  return 1;
 }
 
 export function createDraft(row) {
@@ -230,6 +242,7 @@ export function workError(error, fallback) {
     return slot + '이 강사의 다른 수업이 있어 정기 일정을 저장하지 못했어요.';
   }
   const messages = {
+    WORK_FUTURE_DELETE_CHANGED: '삭제 대상 일정이 바뀌었어요. 최신 일정을 확인한 뒤 다시 선택해 주세요.',
     WORK_FUTURE_UNAVAILABLE: '이 정기 일정이 변경됐거나 시작 시간이 지났어요. 최신 일정을 확인해 주세요.',
     WORK_BAD_FUTURE_START: '직전 회차 이후, 계약 종료일까지의 예정 날짜를 선택해 주세요.',
     WORK_REST_UNAVAILABLE: '휴무일을 바꿀 수 없는 일정이에요. 최신 일정을 확인해 주세요.',
