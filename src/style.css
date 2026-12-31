@@ -235,14 +235,19 @@ thead { color: var(--dark); background: #edf6fa; }
 .calendar-controls .button { padding-inline: 8px; }
 .calendar-controls .month-control { font-size: 0; gap: 0; }
 .calendar-controls input { width: auto; padding-inline: 6px; font-size: .875rem; }
-.view-switch {
-  display: flex; gap: 2px; padding: 2px; background: #edf5f9; border-radius: 10px;
+.view-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+.view-switch button {
+  min-height: 44px; padding: 0 10px; border: 1px solid #6e94a6; border-radius: 8px;
+  color: var(--ink); background: var(--paper); cursor: pointer; white-space: nowrap;
+  font-weight: 730; font-size: .9rem;
 }
-.view-switch button, .week-arrow, .week-day {
+.view-switch button:hover { border-color: var(--ocean); background: var(--pale); }
+.view-switch button[aria-pressed="true"] {
+  border-color: var(--ocean); color: #fff; background: var(--ocean);
+}
+.week-arrow, .week-day {
   border: 0; color: var(--ink); background: transparent; cursor: pointer;
 }
-.view-switch button { min-height: 40px; border-radius: 8px; padding: 0 10px; font-weight: 730; font-size: .9rem; }
-.view-switch [aria-pressed="true"] { color: white; background: var(--ocean); }
 .week-picker {
   display: grid; grid-template-columns: 23px minmax(0, 1fr) 23px; align-items: center; gap: 3px;
   margin-top: 10px; border-top: 1px solid var(--line); padding-top: 9px;
