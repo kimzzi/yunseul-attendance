@@ -10,6 +10,7 @@ export default function ScheduleCalendar({ day, today, start, counts, mode, onDa
       <div className="view-switch" role="group" aria-label="일정 보기">
         <button type="button" aria-pressed={mode === 'day'} onClick={() => onMode('day')}>일별</button>
         <button type="button" aria-pressed={mode === 'month'} onClick={() => onMode('month')}>월간</button>
+        <button type="button" aria-pressed={mode === 'calendar'} onClick={() => onMode('calendar')}>월간 캘린더</button>
       </div>
       <div className="calendar-controls">
         {mode === 'day' ? <>
@@ -17,6 +18,9 @@ export default function ScheduleCalendar({ day, today, start, counts, mode, onDa
           <input type="date" aria-label="날짜 선택" value={day}
             onChange={(event) => onDay(event.target.value)} />
         </> : <>
+          {mode === 'calendar' && <Button variant="quiet" onClick={() => onDay(shiftDay(monthBounds(month).start, -1).slice(0, 7) + '-01')}>
+            이전 달
+          </Button>}
           <Button variant="quiet" onClick={() => onDay(today)}>이번 달</Button>
           <Button variant="secondary" onClick={() => onDay(monthBounds(month).end)}>다음 달</Button>
           <MonthControl value={month} onChange={(selectedMonth) => {

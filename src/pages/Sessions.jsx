@@ -204,7 +204,7 @@ export function SessionEditor({ edit = false }) {
     }
 
     scheduleParams.set('date', draft.date);
-    scheduleParams.set('view', 'month');
+    if (scheduleParams.get('view') !== 'calendar') scheduleParams.set('view', 'month');
     const message = stored.created ? '정기 수업 ' + stored.created + '회를 배정했어요.' : '이 기간의 정기 수업은 이미 등록되어 있어요.';
     const retained = stored.retained ? ' 기존 일정 ' + stored.retained + '회는 유지했어요.' : '';
     navigate('/schedule?' + scheduleParams.toString(), { state: { notice: message + retained } });

@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
+import { calendarObservances } from '../lib/calendarObservances';
 import { isDateKey, monthBounds, shiftDay, weekStart } from '../lib/calendar';
 import { formatDate, getAssignedDay, getSchedule, instructorName, isInstructorId, koreaDate, sessionStatus, statuses } from '../lib/work';
 import { useResource } from '../hooks/useResource';
 import { useWorkspace } from '../hooks/useAccount';
 import { SessionRow } from '../components/SessionUI';
+import MonthlyCalendar from '../components/MonthlyCalendar';
 import ScheduleCalendar from '../components/ScheduleCalendar';
 import ScheduleDateTabs from '../components/ScheduleDateTabs';
 import { ResourcePanel } from '../components/Workspace';
@@ -72,7 +74,8 @@ export default function Schedule() {
   const assignedDate = useResource(lookup);
   const locating = findDate && assignedDate.status === 'loading';
   const day = isDateKey(selected) ? selected : assignedDate.data ?? today;
-  const mode = params.get('view') === 'month' ? 'month' : 'day';
+  const view = params.get('view');
+  const mode = view === 'month' || view === 'calendar' ? view : 'day';
   const week = weekStart(day);
   const month = day.slice(0, 7);
   const monthRange = monthBounds(month);
@@ -99,8 +102,8 @@ export default function Schedule() {
     if (!isDateKey(date)) return;
     const next = new URLSearchParams(params);
     next.set('date', date);
-    if (view === 'month') next.set('view', 'month');
-    else next.delete('view');
+    if (view === 'day') next.delete('view');
+    else next.set('view', view);
     setParams(next, { replace: true });
     setNotice('');
   }
@@ -129,21 +132,25 @@ export default function Schedule() {
     (!filters.center || row.center === filters.center) &&
     (!filters.instructor || row.instructor_id === filters.instructor) &&
     (!filters.status || sessionStatus(row, clock.value) === filters.status))]);
-  const total = visible.reduce((count, [, rows]) => count + rows.length, 0);
+  const displayGroups = mode === 'calendar' && !filters.status
+    ? visible.map(([date, rows]) => [date, rows.filter((row) => !row.canceled_at)])
+    : visible;
+  const total = displayGroups.reduce((count, [, rows]) => count + rows.length, 0);
   const scheduledDates = visible.filter(([, rows]) => rows.length > 0);
   const selectedGroup = mode === 'month'
     ? scheduledDates.find(([date]) => date >= day) ?? scheduledDates.at(-1)
-    : scheduledDates[0];
+    : [day, displayGroups.find(([date]) => date === day)?.[1] ?? noRows];
   const activeDate = selectedGroup?.[0];
   const returnParams = new URLSearchParams(params);
   if (mode === 'month' && activeDate) returnParams.set('date', activeDate);
   const returnSearch = returnParams.size ? '?' + returnParams.toString() : search;
   const hasFilters = Object.values(filters).some(Boolean);
   const dayLabel = (day === today ? '오늘 · ' : '') + formatDate(day);
+  const selectedObservances = mode === 'calendar' ? calendarObservances(day) : [];
   const monthLabel = Number(month.slice(-2)) + '월 일정';
   const scopeLabel = [center, instructors.get(instructor) || selectedInstructor].filter(Boolean).join(' · ');
   const newAssignment = new URLSearchParams({ date: activeDate ?? day });
-  if (mode === 'month') newAssignment.set('view', 'month');
+  if (mode !== 'day') newAssignment.set('view', mode);
   if (center) newAssignment.set('center', center);
   if (instructor) newAssignment.set('instructor', instructor);
 
@@ -160,12 +167,18 @@ export default function Schedule() {
       {() => <>
         <ScheduleFilters centers={centers} instructors={instructors} admin={admin}
           filters={filters} selectedInstructor={selectedInstructor} onChange={setFilters} />
-        <section className="schedule-section" aria-labelledby="schedule-day">
+        {mode === 'calendar' && <MonthlyCalendar month={month} selected={day} today={today}
+          byDay={new Map(displayGroups)} total={total} onSelect={selectDate} />}
+        <section id="schedule-day-results" className="schedule-section" aria-labelledby="schedule-day">
           <div className="schedule-section-head">
-            <h2 id="schedule-day">{mode === 'day' ? dayLabel : monthLabel}</h2>
-            <p className="schedule-count" aria-live="polite">{total}건</p>
+            <h2 id="schedule-day">{mode === 'month' ? monthLabel : dayLabel}</h2>
+            <p className="schedule-count" aria-live="polite">{mode === 'calendar' ? selectedGroup[1].length : total}건</p>
           </div>
-          {!selectedGroup ? <StatusPanel kind="empty"
+          {selectedObservances.length > 0 && <div className="month-grid-selected-labels">
+            {selectedObservances.map(({ label, kind }) =>
+              <span className={'month-grid-label month-grid-label--' + kind} key={label}>{label}</span>)}
+          </div>}
+          {!selectedGroup?.[1].length ? <StatusPanel kind="empty"
             title={hasFilters ? '조건에 맞는 일정이 없어요' : '배정된 수업이 없어요'} />
             : <>
               {mode === 'month' && <ScheduleDateTabs dates={scheduledDates} selected={activeDate} onSelect={selectDate} />}
