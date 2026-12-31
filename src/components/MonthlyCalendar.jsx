@@ -1,6 +1,14 @@
 import { monthBounds, shiftDay, weekDays, weekStart } from '../lib/calendar';
 import { calendarObservances, observanceYears, provisionalObservanceYear } from '../lib/calendarObservances';
-import { formatDate, formatTime } from '../lib/work';
+import { formatDate } from '../lib/work';
+
+const previewClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit', hour12: true,
+});
+
+function formatPreviewTime(value) {
+  return previewClock.format(new Date(value)).replace(/\s/g, '').toLowerCase();
+}
 
 function shortObservance(label) {
   if (label.includes('대체공휴일')) return '대체휴일';
@@ -33,6 +41,8 @@ export default function MonthlyCalendar({ month, selected, today, byDay, total, 
           }
           const rows = byDay.get(day) ?? [];
           const observances = calendarObservances(day);
+          const solarTerm = observances.find(({ kind }) => kind === 'term');
+          const markers = observances.filter(({ kind }) => kind !== 'term');
           const isHoliday = index === 6 || observances.some(({ kind }) => kind === 'holiday');
           const classes = ['month-grid-date', isHoliday && 'month-grid-holiday',
             !isHoliday && index === 5 && 'month-grid-saturday', rows.length && 'month-grid-has-sessions'].filter(Boolean).join(' ');
@@ -43,18 +53,23 @@ export default function MonthlyCalendar({ month, selected, today, byDay, total, 
               aria-pressed={day === selected} aria-current={day === today ? 'date' : undefined}
               aria-controls="schedule-day-results" onClick={() => onSelect(day)}>
               <span className="month-grid-date-top" aria-hidden="true">
-                <strong>{number}</strong>{rows.length > 0 && <span className="month-grid-count">{rows.length}건</span>}
+                <span className="month-grid-date-label">
+                  <strong>{number}</strong>
+                  {solarTerm && <span className="month-grid-label--term month-grid-inline-term">{solarTerm.label}</span>}
+                </span>
+                {rows.length > 0 && <span className="month-grid-count">{rows.length}건</span>}
               </span>
-              <span className="month-grid-markers" aria-hidden="true">
-                {observances.map(({ label, kind }) => <span key={label} className={'month-grid-label month-grid-label--' + kind}>
+              {(markers.length > 0 || (!rows.length && !solarTerm)) && <span className="month-grid-markers" aria-hidden="true">
+                {markers.map(({ label, kind }) => <span key={label} className={'month-grid-label month-grid-label--' + kind}>
                   <span className="month-grid-label-full">{label}</span>
                   <span className="month-grid-label-short">{shortObservance(label)}</span>
                 </span>)}
-                {!rows.length && !observances.length && <span className="month-grid-empty">·</span>}
-              </span>
+                {!markers.length && <span className="month-grid-empty">·</span>}
+              </span>}
               {rows.length > 0 && <span className="month-grid-previews" aria-hidden="true">
                 {rows.slice(0, 2).map((row) => <span className="month-grid-preview" key={row.id}>
-                  {formatTime(row.starts_at)} {row.center}
+                  <time className="month-grid-preview-time" dateTime={row.starts_at}>{formatPreviewTime(row.starts_at)}</time>
+                  <span className="month-grid-preview-center">{row.center}</span>
                 </span>)}
               </span>}
             </button>
