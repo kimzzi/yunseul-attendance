@@ -157,6 +157,10 @@ textarea { font: inherit; resize: vertical; }
 .record-actions, .confirmation, .ledger { margin-top: 15px; }
 .confirmation .actions { margin-top: 10px; }
 .confirmation .field { margin-top: 10px; }
+.delete-scope { margin: 10px 0; gap: 4px; }
+.delete-scope legend { font-weight: 730; }
+.delete-scope label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.delete-scope input { width: auto; min-height: 0; margin: 0; }
 .metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 .metric dt { color: var(--muted); font-size: .9rem; }
 .metric dd { color: var(--dark); font-weight: 820; font-size: clamp(1.22rem, 3vw, 1.8rem); overflow-wrap: anywhere; }

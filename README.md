@@ -58,7 +58,7 @@ npm run dev
 
 ### Supabase 및 계정 설정
 
-1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [기본 스키마](supabase/attendance.sql), [기관·강사 관리](supabase/migrations/20261229130132_attendance_directories.sql), [초기 비밀번호 설정](supabase/migrations/20261229141701_attendance_initial_password.sql), [정기 수업](supabase/migrations/20261229153057_attendance_weekly_contract.sql), [기관 정산 조건](supabase/migrations/20261230000512_attendance_center_terms.sql), [월별 휴무일](supabase/migrations/20261230002333_attendance_weekly_rest_dates.sql), [강사 휴무 변경과 수업 후기](supabase/migrations/20261231125028_attendance_instructor_tools.sql), [기관·강사 이름 수정](supabase/migrations/20261231132838_attendance_directory_name_edits.sql), [이후 일정 수정](supabase/migrations/20261231141721_attendance_future_sessions.sql), [이후 배정 삭제](supabase/migrations/20261231143408_attendance_future_delete.sql)을 순서대로 한 번씩 적용합니다. 강사 등록을 사용하려면 [Edge Function](supabase/functions/attendance-register-instructor/index.ts)도 배포합니다. `supabase/config.toml` 설정으로 플랫폼 JWT 검사를 끄고 함수 안에서 사용자 세션과 대표 권한을 검증합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
+1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [기본 스키마](supabase/attendance.sql), [기관·강사 관리](supabase/migrations/20261229130132_attendance_directories.sql), [초기 비밀번호 설정](supabase/migrations/20261229141701_attendance_initial_password.sql), [정기 수업](supabase/migrations/20261229153057_attendance_weekly_contract.sql), [기관 정산 조건](supabase/migrations/20261230000512_attendance_center_terms.sql), [월별 휴무일](supabase/migrations/20261230002333_attendance_weekly_rest_dates.sql), [강사 휴무 변경과 수업 후기](supabase/migrations/20261231125028_attendance_instructor_tools.sql), [기관·강사 이름 수정](supabase/migrations/20261231132838_attendance_directory_name_edits.sql), [이후 일정 수정](supabase/migrations/20261231141721_attendance_future_sessions.sql), [이후 배정 삭제](supabase/migrations/20261231143408_attendance_future_delete.sql), [기존 배정의 일괄 삭제](supabase/migrations/20261231145219_attendance_delete_legacy_series.sql)을 순서대로 한 번씩 적용합니다. 강사 등록을 사용하려면 [Edge Function](supabase/functions/attendance-register-instructor/index.ts)도 배포합니다. `supabase/config.toml` 설정으로 플랫폼 JWT 검사를 끄고 함수 안에서 사용자 세션과 대표 권한을 검증합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
 2. **Authentication → Users → Add user → Create new user**에서 첫 대표 로그인 계정을 만듭니다. 계정 이메일에 접근할 수 있는지 확인하고 비밀번호를 설정합니다.
 3. SQL Editor에서 대표 이메일과 이름을 실제 계정에 맞춰 바꾼 뒤 실행합니다. 강사 계정은 대표 화면의 강사 관리에서 만듭니다.
 
@@ -111,4 +111,6 @@ props는 부모가 자식 컴포넌트에 전달하는 값과 콜백입니다. �
 
 정기 일정의 요일·시간이나 담당 강사를 바꿀 때는 수업 상세에서 **수업 수정 → 이번 회차부터 이후 일정**을 선택합니다. 선택한 회차부터 계약 종료일까지 바꾸며, 앞선 회차와 시작 기록이 있는 수업, 따로 조정한 보강·대타 일정은 유지됩니다. 종료일 이후로 밀리는 회차는 취소되고, 월 4회인 달은 변경 화면에서 휴무일을 선택합니다.
 
-정기 수업 상세의 **배정 삭제**에서 **이번 회차만** 또는 **이번 회차부터 이후 일정**을 선택합니다. 전체 범위를 선택하면 계약 종료일까지 같은 정기 배정의 미등록 회차만 삭제되며, 확인 화면에서 기간과 건수를 안내합니다.
+수업 상세의 **배정 삭제**에서 **이번 회차만** 또는 **이번 회차부터 이후 일정 모두 삭제**를 선택합니다. 전체 범위를 선택하면 계약 종료일까지 같은 정기 배정의 미등록 회차만 삭제되며, 확인 화면에서 기간과 건수를 안내합니다.
+
+정기 계약 정보가 없는 기존 배정의 경우 같은 기관·강사·과목, 요일, 시작 시간이 일치하는 연속 회차를 조회합니다. 중간에 두 주 넘게 비거나 별도의 정기 계약이 시작되면 조회 범위를 끝냅니다.

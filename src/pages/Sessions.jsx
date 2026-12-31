@@ -88,17 +88,22 @@ function Actions({ row, clock, onDone, scheduleSearch }) {
       <h2>{labels[action]}</h2>
       <Flash message={error} error />
       {action === 'delete' && <>
-        {remaining?.count > 0 && <Field name="delete-scope" label="삭제 범위" as="select" value={deleteScope} disabled={busy}
-          onChange={(event) => { setDeleteScope(event.target.value); setError(''); }}>
-          <option value="single">이번 회차만</option>
-          <option value="future">이번 회차부터 이후 일정</option>
-        </Field>}
+        <fieldset className="delete-scope" disabled={busy}>
+          <legend>삭제 범위</legend>
+          <label><input type="radio" name="delete-scope" checked={deleteScope === 'single'}
+            onChange={() => { setDeleteScope('single'); setError(''); }} />이번 회차만</label>
+          <label><input type="radio" name="delete-scope" checked={deleteScope === 'future'} disabled={!remaining?.count}
+            onChange={() => { setDeleteScope('future'); setError(''); }} />이번 회차부터 이후 일정 모두 삭제</label>
+        </fieldset>
+        {deletePreview.status === 'success' && !remaining?.count &&
+          <p className="subtext">함께 삭제할 이후 배정이 없어요.</p>}
         {deletePreview.status === 'loading' && <p className="subtext" role="status">이후 일정을 확인하고 있어요.</p>}
         {deletePreview.status === 'error' && <Button variant="quiet" disabled={busy} onClick={deletePreview.reload}>
           이후 일정 다시 확인
         </Button>}
         {bulkDelete && remaining ? <p>
-          {koreaDate(row.starts_at)}부터 {remaining.endDate}까지의 미등록 정기 수업 {remaining.count}건을 삭제할까요?
+          {koreaDate(row.starts_at)}부터 {remaining.endDate}까지의 미등록 수업 {remaining.count}건을 삭제할까요?
+          {remaining.legacy && <> 같은 강사·기관·과목의 동일 요일과 시간에 이어진 배정이 대상이에요.</>}
         </p> : <p>{formatDate(row.starts_at)} {formatTime(row.starts_at)}의 미등록 수업 배정 1건을 삭제할까요?</p>}
       </>}
       {requiresNote && <Field name="exception-note" label="변경 사유" value={note} minLength={2} maxLength={160}
