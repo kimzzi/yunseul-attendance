@@ -6,7 +6,8 @@ import { getCenters } from '../lib/directory';
 import { centerDefaults, paymentLabel } from '../lib/centerTerms';
 import { isDateKey } from '../lib/calendar';
 import { confirmSessions, deleteSession, formatDate, formatTime, getInstructors,
-  getSession, instructorName, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
+  getSession, instructorName, koreaDate, saveException, saveSessions, sessionStatus, workError } from '../lib/work';
+import { RestDayChange, SessionReview } from '../components/InstructorTools';
 import { CheckInButton, SessionBadge } from '../components/SessionUI';
 import { ResourcePanel } from '../components/Workspace';
 import SessionForm from '../components/SessionForm';
@@ -79,10 +80,17 @@ export function SessionDetail() {
   const { admin, clock } = useWorkspace();
   const { state } = useLocation();
   const [message, setMessage] = useState(state?.notice ?? '');
-  const schedule = { pathname: '/schedule', search: state?.scheduleSearch ?? '' };
+  const [returnSearch, setReturnSearch] = useState(state?.scheduleSearch ?? '');
+  const schedule = { pathname: '/schedule', search: returnSearch };
   const request = useCallback((signal) => getSession(id, signal, { billing: admin }), [id, admin]);
   const result = useResource(request);
   const done = (notice) => { setMessage(notice); result.reload(); };
+  function restChanged(stamp) {
+    const params = new URLSearchParams(returnSearch);
+    params.set('date', koreaDate(stamp));
+    setReturnSearch('?' + params.toString());
+    done('휴무일을 바꿨어요. 수업은 ' + formatDate(stamp) + '에 진행해요.');
+  }
   return <>
     <Link className="back-link" to={schedule}>일정으로</Link>
     <Flash message={message} />
@@ -105,6 +113,10 @@ export function SessionDetail() {
             {!admin && <CheckInButton row={row} clock={clock} onDone={() => done('수업 시작을 기록했어요.')} />}
           </article>
         </div>
+        {!row.checked_in_at && !row.canceled_at && clock.value !== null && clock.value < Date.parse(row.starts_at)
+          && <RestDayChange row={row} onDone={restChanged} />}
+        {row.checked_in_at && (!row.canceled_at || admin) && <SessionReview id={row.id}
+          editable={!admin} />}
         {admin && <Actions row={row} clock={clock} onDone={done} scheduleSearch={schedule.search} />}
       </>}
     </ResourcePanel>

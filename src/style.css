@@ -315,3 +315,8 @@ thead { color: var(--dark); background: #edf6fa; }
 @media (min-width: 900px) {
   .schedule-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.session-extra { display: grid; gap: 12px; margin-top: 12px; }
+.session-extra > .button, .slot-review-link { justify-self: start; }
+.session-review-photo { display: block; width: min(100%, 420px); max-height: 420px;
+  object-fit: contain; object-position: left center; border-radius: 10px; }

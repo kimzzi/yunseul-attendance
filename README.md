@@ -58,7 +58,7 @@ npm run dev
 
 ### Supabase 및 계정 설정
 
-1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [기본 스키마](supabase/attendance.sql), [기관·강사 관리](supabase/migrations/20261229130132_attendance_directories.sql), [초기 비밀번호 설정](supabase/migrations/20261229141701_attendance_initial_password.sql), [정기 수업](supabase/migrations/20261229153057_attendance_weekly_contract.sql), [기관 정산 조건](supabase/migrations/20261230000512_attendance_center_terms.sql), [월별 휴무일](supabase/migrations/20261230002333_attendance_weekly_rest_dates.sql)을 순서대로 한 번씩 적용합니다. 강사 등록을 사용하려면 [Edge Function](supabase/functions/attendance-register-instructor/index.ts)도 배포합니다. `supabase/config.toml` 설정으로 플랫폼 JWT 검사를 끄고 함수 안에서 사용자 세션과 대표 권한을 검증합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
+1. 새로운 Supabase 프로젝트에는 SQL Editor에서 [기본 스키마](supabase/attendance.sql), [기관·강사 관리](supabase/migrations/20261229130132_attendance_directories.sql), [초기 비밀번호 설정](supabase/migrations/20261229141701_attendance_initial_password.sql), [정기 수업](supabase/migrations/20261229153057_attendance_weekly_contract.sql), [기관 정산 조건](supabase/migrations/20261230000512_attendance_center_terms.sql), [월별 휴무일](supabase/migrations/20261230002333_attendance_weekly_rest_dates.sql), [강사 휴무 변경과 수업 후기](supabase/migrations/20261231125028_attendance_instructor_tools.sql)을 순서대로 한 번씩 적용합니다. 강사 등록을 사용하려면 [Edge Function](supabase/functions/attendance-register-instructor/index.ts)도 배포합니다. `supabase/config.toml` 설정으로 플랫폼 JWT 검사를 끄고 함수 안에서 사용자 세션과 대표 권한을 검증합니다. 이미 마이그레이션을 적용한 윤슬교육 Supabase 프로젝트에서는 계정 설정부터 진행합니다.
 2. **Authentication → Users → Add user → Create new user**에서 첫 대표 로그인 계정을 만듭니다. 계정 이메일에 접근할 수 있는지 확인하고 비밀번호를 설정합니다.
 3. SQL Editor에서 대표 이메일과 이름을 실제 계정에 맞춰 바꾼 뒤 실행합니다. 강사 계정은 대표 화면의 강사 관리에서 만듭니다.
 
@@ -105,4 +105,6 @@ props는 부모가 자식 컴포넌트에 전달하는 값과 콜백입니다. �
 
 ### 기관별 정산 조건
 
-**기관 관리**에서 신규 기관을 등록하거나 기존 기관의 **설정 수정**을 누릅니다. 회당 기관 정산금, 당월·익월 지급일, 수업이 5회인 달의 운영 기준, 요구사항·특이사항을 설정할 수 있습니다. 배정에서 기관을 선택하면 저장한 조건이 기본으로 채워지며 강사 배정별로 조정할 수 있습니다. 매주 정기 수업에서 5회가 있는 달도 4회를 선택하면 그달의 다섯 날짜 중 협의한 휴무일을 하나 선택합니다. 배정 시작일의 요일을 기준으로 계산합니다. 이미 배정한 미등록 수업의 휴무일을 조정하려면 해당 수업 상세에서 **이번 회차 수정**을 열어 수업일을 바꿉니다. 별도 보강은 1회 수업으로 배정할 수 있습니다. 기관 조건을 변경하면 다음 신규 배정에 반영되며, 저장된 정산 조건과 기존 일정은 그대로 유지합니다. **기관 정산**과 기관 정산 CSV에서는 수업 월에 맞는 지급 예정일을 확인할 수 있습니다.
+**기관 관리**에서 신규 기관을 등록하거나 기존 기관의 **설정 수정**을 누릅니다. 회당 기관 정산금, 당월·익월 지급일, 수업이 5회인 달의 운영 기준, 요구사항·특이사항을 설정할 수 있습니다. 배정에서 기관을 선택하면 저장한 조건이 기본으로 채워지며 강사 배정별로 조정할 수 있습니다. 매주 정기 수업에서 5회가 있는 달도 4회를 선택하면 그달의 다섯 날짜 중 협의한 휴무일을 하나 선택합니다. 배정 시작일의 요일을 기준으로 계산하며 마지막 날짜가 기본으로 선택됩니다. 담당 강사는 일정 상세에서 **이 날짜를 휴무일로 변경**을 눌러 같은 달의 기존 휴무일과 예정 수업을 바꿀 수 있습니다. 이미 배정한 미등록 수업의 휴무일을 조정하려면 해당 수업 상세에서 **이번 회차 수정**을 열어 수업일을 바꿉니다. 별도 보강은 1회 수업으로 배정할 수 있습니다. 기관 조건을 변경하면 다음 신규 배정에 반영되며, 저장된 정산 조건과 기존 일정은 그대로 유지합니다. **기관 정산**과 기관 정산 CSV에서는 수업 월에 맞는 지급 예정일을 확인할 수 있습니다.
+
+수업 시작을 기록하면 강사는 일정 상세의 **수업 후기**에 메모와 선택 사진 한 장을 저장할 수 있습니다. 사진은 브라우저에서 크기를 줄여 후기와 함께 저장하며, 후기 열람은 담당 강사와 대표에게 허용됩니다.

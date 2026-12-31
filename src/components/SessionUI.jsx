@@ -59,5 +59,8 @@ export function SessionRow({ row, clock, admin, onDone, scheduleSearch }) {
       </div>
     </div>
     {!admin && <CheckInButton row={row} clock={clock} compact onDone={(stamp) => onDone(row.id, stamp)} />}
+    {!admin && row.checked_in_at && !row.canceled_at &&
+      <Link className="button button--secondary slot-review-link" to={'/sessions/' + row.id}
+        state={{ scheduleSearch }}>수업 후기</Link>}
   </article>;
 }

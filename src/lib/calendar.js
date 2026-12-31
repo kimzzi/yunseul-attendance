@@ -51,8 +51,8 @@ export function weeklyPeriod(start, end, includeFifthWeek = true, restByMonth = 
   const restChoices = includeFifthWeek ? [] : [...byMonth]
     .filter(([, dates]) => dates.length === 5)
     .map(([month, dates]) => ({ month, dates }));
-  const restDates = restChoices.flatMap(({ month, dates }) =>
-    dates.includes(restByMonth[month]) ? [restByMonth[month]] : []);
+  const restDates = restChoices.map(({ month, dates }) =>
+    dates.includes(restByMonth[month]) ? restByMonth[month] : dates.at(-1));
   const rest = new Set(restDates);
   const scheduled = days.filter((day) => !rest.has(day));
   return {

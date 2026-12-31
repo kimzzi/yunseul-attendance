@@ -40,7 +40,6 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
 
   function selectRestDate(month, day) {
     setDraft((old) => ({ ...old, restByMonth: { ...old.restByMonth, [month]: day } }));
-    setErrors((old) => ({ ...old, ['rest-' + month]: undefined }));
   }
 
   async function submit(event) {
@@ -60,7 +59,6 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
 
   const weekly = !initial && draft.frequency === 'weekly';
   const period = weekly && weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all', draft.restByMonth);
-  const pendingRest = period && period.restChoices.length - period.restDates.length;
   const selectedCenter = centers.find((entry) => entry.name === draft.center);
   const props = (name) => ({ name, value: draft[name], error: errors[name], onChange: change });
   return <div className="editor-grid">
@@ -92,23 +90,20 @@ export default function SessionForm({ initial, instructors, centers, defaults, o
         {weekly && <MonthlyFrequencyField {...props('includeFifthWeek')} />}
         {period && period.restChoices.length > 0 && <>
           <h2>월별 휴무일</h2>
-          <p className="subtext">수업 날짜가 다섯 번 있는 달마다 쉬는 날을 한 번 선택하세요.</p>
+          <p className="subtext">마지막 날짜가 기본으로 선택돼요. 협의한 날짜로 바꿀 수 있어요.</p>
           <div className="form-grid">
-            {period.restChoices.map(({ month, dates }) => {
+            {period.restChoices.map(({ month, dates }, index) => {
               const [year, number] = month.split('-');
-              const chosen = draft.restByMonth[month];
               return <Field key={month} name={'rest-' + month} label={year + '년 ' + Number(number) + '월 휴무일'}
-                as="select" value={dates.includes(chosen) ? chosen : ''} error={errors['rest-' + month]}
+                as="select" value={period.restDates[index]}
                 onChange={(event) => selectRestDate(month, event.target.value)} required>
-                <option value="">쉴 날짜 선택</option>
                 {dates.map((day) => <option key={day} value={day}>{formatDate(day)}</option>)}
               </Field>;
             })}
           </div>
         </>}
         {period && <p className="subtext" role="status">
-          {pendingRest ? '휴무일을 선택할 달이 ' + pendingRest + '개 남았어요.'
-            : '매주 ' + period.weekday + '요일 · 총 ' + period.count + '회 · 마지막 수업 ' + formatDate(period.lastDay)}
+          매주 {period.weekday}요일 · 총 {period.count}회 · 마지막 수업 {formatDate(period.lastDay)}
         </p>}
         <h2>수업 등록 가능 시간</h2>
         <div className="form-grid">

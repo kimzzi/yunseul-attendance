@@ -156,9 +156,6 @@ export function validateDraft(draft) {
   if (draft.frequency === 'weekly' && !errors.date) {
     const period = weeklyPeriod(draft.date, draft.endDate, draft.includeFifthWeek === 'all', draft.restByMonth);
     if (!period) errors.endDate = '계약 종료일은 배정 시작일과 같거나 이후여야 해요.';
-    else for (const { month, dates } of period.restChoices) {
-      if (!dates.includes(draft.restByMonth[month])) errors['rest-' + month] = '이달에 쉴 날짜를 선택해 주세요.';
-    }
   }
   if (!integerIn(draft.before, 0, 120)) errors.before = '0~120분 사이의 정수를 입력해 주세요.';
   if (!integerIn(draft.after, 0, 180)) errors.after = '0~180분 사이의 정수를 입력해 주세요.';
@@ -211,6 +208,8 @@ export function workError(error, fallback) {
     return slot + '이 강사의 다른 수업이 있어 정기 일정을 저장하지 못했어요.';
   }
   const messages = {
+    WORK_REST_UNAVAILABLE: '휴무일을 바꿀 수 없는 일정이에요. 최신 일정을 확인해 주세요.',
+    WORK_REVIEW_NOT_ALLOWED: '수업 시작을 기록한 담당 강사만 후기를 저장할 수 있어요.',
     WORK_BAD_REST_DATES: '수업이 다섯 번 있는 달마다 휴무일을 하나씩 선택해 주세요.',
     WORK_EMPTY_PERIOD: '선택한 기간과 5주차 기준에 해당하는 수업일이 없어요.',
     WORK_BAD_PERIOD: '배정 시작일과 계약 종료일을 확인해 주세요.',
